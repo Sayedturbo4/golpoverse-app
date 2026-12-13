@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "221087243337",
+    "project_id": "golpoverse-b5e7f",
+    "storage_bucket": "golpoverse-b5e7f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:221087243337:android:98f260c06bdd385aa47398",
+        "android_client_info": {
+          "package_name": "com.golpoverse.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhRzdq6r32_Pvy4IdKaLtWQRh-SMnwB8g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
