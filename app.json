@@ -1,1 +1,40 @@
-{"expo":{"android":{"adaptiveIcon":{"backgroundColor":"#0F2A1D","foregroundImage":"./assets/adaptive-icon.png"},"package":"com.golpoverse.app","permissions":[],"versionCode":1},"extra":{"eas":{"projectId":"cc7ee0f5-5240-4f6e-90aa-f668ff9223fa"}},"icon":"./assets/icon.png","ios":{"bundleIdentifier":"com.golpoverse.app","supportsTablet":true},"name":"Golpoverse","orientation":"portrait","plugins":["expo-image-picker"],"scheme":"golpoverse","slug":"golpoverse","splash":{"backgroundColor":"#0F2A1D","image":"./assets/splash.png","resizeMode":"contain"},"userInterfaceStyle":"dark","version":"1.0.0","web":{"favicon":"./assets/favicon.png"}}}
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0F2A1D",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "package": "com.golpoverse.app",
+      "permissions": [],
+      "versionCode": 2
+    },
+    "extra": {
+      "eas": {
+        "projectId": "cc7ee0f5-5240-4f6e-90aa-f668ff9223fa"
+      }
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.golpoverse.app",
+      "supportsTablet": true
+    },
+    "name": "Golpoverse",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-image-picker"
+    ],
+    "scheme": "golpoverse",
+    "slug": "golpoverse",
+    "splash": {
+      "backgroundColor": "#0F2A1D",
+      "image": "./assets/splash.png",
+      "resizeMode": "contain"
+    },
+    "userInterfaceStyle": "dark",
+    "version": "1.0.0",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
