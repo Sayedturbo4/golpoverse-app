@@ -1,0 +1,7 @@
+# PLACEHOLDER — replace with the real file.
+# Firebase Console → Project settings → Your apps → Android app
+# (com.golpoverse.app) → Download google-services.json
+# Put the downloaded google-services.json in the project root
+# (next to app.json) and DELETE this placeholder file.
+# Never share google-services.json in chat.
+{ "placeholder": true, "project": "Golpoverse", "package": "com.golpoverse.app" }

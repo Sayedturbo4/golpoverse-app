@@ -1,0 +1,119 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Image, Switch, Alert } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useApp } from '../context/AppContext';
+import { checkUsernameAvailable } from '../data/users';
+import { COLORS } from '../utils/theme';
+import { GlassCard } from '../components/Glass';
+
+// Profile: photo upload, edit name + username (auto-check), stats,
+// My Library, Downloads (offline), toggles, Settings, Log out, Developer.
+export default function ProfileScreen({ navigation }) {
+  const { user, updateProfile, logout, settings, updateSettings, library, chaptersRead, unlocks } = useApp();
+  const [name, setName] = useState(user?.name || '');
+  const [username, setUsername] = useState(user?.username || '');
+  const [msg, setMsg] = useState('');
+
+  const check = checkUsernameAvailable(username);
+
+  const pickPhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { Alert.alert('Permission needed', 'Allow photo access to change your profile photo.'); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+    if (!res.canceled && res.assets?.[0]?.uri) {
+      updateProfile({ photo: res.assets[0].uri });
+      setMsg('Profile photo updated.');
+    }
+  };
+
+  const saveProfile = () => {
+    if (username.toLowerCase() !== user.username && check.state !== 'available') {
+      setMsg(check.message || 'Choose an available username.'); return;
+    }
+    updateProfile({ name: name.trim(), username: username.toLowerCase() });
+    setMsg('Profile saved — updated everywhere, including Settings.');
+  };
+
+  const row = (icon, label, right, onPress) => (
+    <TouchableOpacity style={styles.row} onPress={onPress}>
+      <Text style={styles.rowIcon}>{icon}</Text>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowRight}>{right || ''}</Text>
+    </TouchableOpacity>
+  );
+
+  return (
+    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Profile</Text>
+      <GlassCard style={{ alignItems: 'center' }}>
+        <TouchableOpacity onPress={pickPhoto} style={styles.avatarWrap}>
+          {user?.photo ? <Image source={{ uri: user.photo }} style={styles.avatarImg} /> : <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>}
+          <Text style={styles.camera}>📷</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={pickPhoto}><Text style={styles.changePhoto}>Change photo</Text></TouchableOpacity>
+        <Text style={styles.name}>{user?.name}</Text>
+        <Text style={styles.handle}>@{user?.username} · Dhaka</Text>
+      </GlassCard>
+
+      <View style={styles.stats}>
+        <View style={styles.stat}><Text style={styles.statNum}>{user?.coins ?? 250}</Text><Text style={styles.statLabel}>Coins</Text></View>
+        <View style={styles.stat}><Text style={styles.statNum}>{Object.keys(unlocks).length}</Text><Text style={styles.statLabel}>Unlocked</Text></View>
+        <View style={styles.stat}><Text style={styles.statNum}>{chaptersRead}</Text><Text style={styles.statLabel}>Chapters read</Text></View>
+      </View>
+
+      <GlassCard>
+        <Text style={styles.cardTitle}>Edit profile</Text>
+        <Text style={styles.meta}>Upload a photo and set your name and username. The username is checked automatically as you type.</Text>
+        <Text style={styles.label}>Your name</Text>
+        <TextInput style={styles.input} value={name} onChangeText={setName} placeholderTextColor={COLORS.textMuted} />
+        <Text style={styles.label}>Username (unique)</Text>
+        <TextInput style={styles.input} value={username} onChangeText={setUsername} autoCapitalize="none" placeholderTextColor={COLORS.textMuted} />
+        {check.state === 'available' && username.toLowerCase() !== user?.username ? <Text style={[styles.check, { color: COLORS.success }]}>✓ This username is available.</Text> : null}
+        {check.state === 'taken' && username.toLowerCase() !== user?.username ? <Text style={[styles.check, { color: COLORS.danger }]}>✕ {check.message}</Text> : null}
+        <TouchableOpacity style={styles.save} onPress={saveProfile}><Text style={styles.saveText}>Save profile</Text></TouchableOpacity>
+        {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+      </GlassCard>
+
+      <GlassCard style={{ marginTop: 14 }}>
+        {row('📖', 'My Library', `${library.length} stories`, () => navigation.navigate('Library'))}
+        {row('⬇', 'Downloads', 'Offline reading', null)}
+        <View style={styles.row}><Text style={styles.rowIcon}>🔔</Text><Text style={styles.rowLabel}>Notifications</Text><Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} /></View>
+        <View style={styles.row}><Text style={styles.rowIcon}>📶</Text><Text style={styles.rowLabel}>Download on Wi-Fi only</Text><Switch value={settings.wifiOnly} onValueChange={(v) => updateSettings({ wifiOnly: v })} /></View>
+        {row('⚙', 'Settings', 'Account · Security', () => navigation.navigate('Settings'))}
+        {row('↩', 'Log out', 'Sign out of Golpoverse', () => Alert.alert('Log out?', 'You will need to log in again to keep reading.', [{ text: 'Cancel' }, { text: 'Log out', onPress: logout }]))}
+        {row('‹›', 'Developer', 'Admin panel', () => Alert.alert('Developer', 'Admin Panel is a separate website (Firebase free hosting, e.g. admin.golpoverse.com). It opens in your browser.'))}
+      </GlassCard>
+      <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  content: { padding: 18, paddingBottom: 120 },
+  title: { color: COLORS.text, fontSize: 28, fontWeight: '900', marginBottom: 12 },
+  avatarWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: COLORS.glassStrong, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
+  avatarImg: { width: 96, height: 96, borderRadius: 48 },
+  avatarText: { color: COLORS.text, fontSize: 38, fontWeight: '900' },
+  camera: { position: 'absolute', right: -2, bottom: -2, fontSize: 20 },
+  changePhoto: { color: COLORS.pale, fontWeight: '700', marginTop: 10 },
+  name: { color: COLORS.text, fontSize: 22, fontWeight: '800', marginTop: 10 },
+  handle: { color: COLORS.textMuted, marginTop: 4 },
+  stats: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  stat: { flex: 1, backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 18, padding: 14, alignItems: 'center' },
+  statNum: { color: COLORS.text, fontSize: 22, fontWeight: '900' },
+  statLabel: { color: COLORS.textMuted, marginTop: 4 },
+  cardTitle: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
+  meta: { color: COLORS.textMuted, marginTop: 6, lineHeight: 19 },
+  label: { color: COLORS.text, fontWeight: '700', marginTop: 12, marginBottom: 6 },
+  input: { backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 16, padding: 13, color: COLORS.text },
+  check: { marginTop: 6, fontWeight: '700' },
+  save: { backgroundColor: COLORS.pillActive, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 999, paddingVertical: 12, alignItems: 'center', marginTop: 14 },
+  saveText: { color: COLORS.text, fontWeight: '800' },
+  msg: { color: COLORS.gold, marginTop: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: COLORS.rim },
+  rowIcon: { fontSize: 18 },
+  rowLabel: { color: COLORS.text, fontWeight: '700', flex: 1 },
+  rowRight: { color: COLORS.textMuted },
+  foot: { color: COLORS.textMuted, marginTop: 16, textAlign: 'center', fontSize: 12 },
+});

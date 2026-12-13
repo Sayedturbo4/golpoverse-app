@@ -1,0 +1,133 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Modal, Switch } from 'react-native';
+import { useApp } from '../context/AppContext';
+import { COIN_PACKS } from '../data/coinPacks';
+import { DEMO_STORIES } from '../data/stories';
+import { searchUsers } from '../data/users';
+import { COLORS } from '../utils/theme';
+import { GlassCard, GlassButton } from '../components/Glass';
+import { CoinPackCard } from '../components/CoinPackCard';
+import { buyCoins } from '../utils/billing';
+
+// Premium: wallet card, all 17 coin packs with glass Buy beside every pack.
+// Gift toggle ON: auto-search username with profile-picture preview, tap
+// to select; gift purchase does NOT add to own balance. OFF: purchase adds
+// to own account. No Check button. "No user found — check the spelling."
+// Demo mode shows a realistic Google Play sheet; real billing is wired later.
+export default function PremiumScreen({ navigation }) {
+  const { user, addCoins } = useApp();
+  const [giftOn, setGiftOn] = useState(false);
+  const [giftQuery, setGiftQuery] = useState('');
+  const [giftTo, setGiftTo] = useState(null);
+  const [sheet, setSheet] = useState(null); // pack being bought
+  const [msg, setMsg] = useState('');
+
+  const giftResults = giftOn ? searchUsers(giftQuery) : [];
+  const giftNotFound = giftOn && giftQuery.trim().length >= 2 && giftResults.length === 0;
+
+  const confirmBuy = async () => {
+    if (!sheet) return;
+    if (giftOn && !giftTo) { setMsg('Choose a friend to gift to, or turn Gift off.'); return; }
+    const r = await buyCoins(sheet, { giftTo: giftOn ? giftTo : null });
+    if (giftOn) {
+      setMsg(`Gift sent! ${r.coins} Coins sent to @${giftTo.username}. TRX ${r.trxId}`);
+    } else {
+      addCoins(r.coins);
+      setMsg(`${r.coins} Coins added to your account. TRX ${r.trxId}`);
+    }
+    setSheet(null);
+  };
+
+  return (
+    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Premium</Text>
+      <Text style={styles.sub}>Coins & Premium — no subscription.</Text>
+
+      <GlassCard>
+        <Text style={styles.walletLabel}>Your wallet</Text>
+        <Text style={styles.balance}>◉ {user?.coins ?? 250} Coins</Text>
+        <Text style={styles.meta}>Coins unlock books for a limited time. Dollars buy books forever.</Text>
+      </GlassCard>
+
+      <View style={styles.giftRow}>
+        <View><Text style={styles.giftTitle}>Send as Gift</Text><Text style={styles.meta}>Gift coins to a friend by username.</Text></View>
+        <Switch value={giftOn} onValueChange={(v) => { setGiftOn(v); setGiftTo(null); setGiftQuery(''); }} />
+      </View>
+
+      {giftOn ? (
+        <GlassCard>
+          <Text style={styles.giftTitle}>Gift coins to a friend</Text>
+          <Text style={styles.meta}>Type their exact username. You will see their profile before anything is sent.</Text>
+          <TextInput style={styles.input} placeholder="e.g. riya.reads" placeholderTextColor={COLORS.textMuted} value={giftQuery} onChangeText={(v) => { setGiftQuery(v); setGiftTo(null); }} autoCapitalize="none" />
+          {giftResults.map((u) => (
+            <TouchableOpacity key={u.username} style={styles.userRow} onPress={() => setGiftTo(u)}>
+              <View style={styles.userAvatar}><Text style={styles.userAvatarText}>{u.name.charAt(0)}</Text></View>
+              <View><Text style={styles.userName}>{u.name}{u.verified ? ' ✓' : ''}</Text><Text style={styles.meta}>@{u.username}</Text></View>
+              {giftTo?.username === u.username ? <Text style={styles.selected}>✓ Selected</Text> : null}
+            </TouchableOpacity>
+          ))}
+          {giftNotFound ? <Text style={styles.notFound}>No user found — check the spelling.</Text> : null}
+          {giftTo ? <Text style={styles.selectedLine}>Gifting to @{giftTo.username} ({giftTo.name})</Text> : null}
+        </GlassCard>
+      ) : null}
+
+      <Text style={styles.section}>Coin packs · 17 packs</Text>
+      <View style={styles.grid}>
+        {COIN_PACKS.map((p) => (
+          <CoinPackCard key={p.coins} pack={p} giftMode={giftOn} onBuy={() => setSheet(p)} />
+        ))}
+      </View>
+      {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+
+      <Text style={styles.section}>Premium Books</Text>
+      {DEMO_STORIES.slice(0, 3).map((s) => (
+        <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
+          <Text style={styles.bookTitle}>{s.title}</Text>
+          <Text style={styles.meta}>{s.author} · ★ {s.rating} · {s.unlockCoins} Coins · {s.unlockDays} days · ${s.priceUsd} forever</Text>
+        </GlassCard>
+      ))}
+      <Text style={styles.meta}>Benefits: Unlock premium stories · No ads while reading · Download for offline reading.</Text>
+
+      <Modal visible={!!sheet} animationType="slide" transparent>
+        <View style={styles.sheetWrap}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Google Play</Text>
+            <Text style={styles.meta}>Golpoverse · {sheet?.coins} Coins · ${sheet?.price.toFixed(2)}</Text>
+            {giftOn && giftTo ? <Text style={styles.meta}>Gift to @{giftTo.username} ({giftTo.name})</Text> : <Text style={styles.meta}>This purchase goes to your own account.</Text>}
+            <Text style={styles.demoNote}>Demo mode — real Google Play Billing is wired after Play Console registration. No real money is charged here.</Text>
+            <GlassButton title={giftOn ? 'Send gift' : 'Buy now'} gold onPress={confirmBuy} />
+            <GlassButton title="Cancel" style={{ marginTop: 10 }} onPress={() => setSheet(null)} />
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  content: { padding: 18, paddingBottom: 120 },
+  title: { color: COLORS.text, fontSize: 28, fontWeight: '900' },
+  sub: { color: COLORS.textMuted, marginTop: 4 },
+  walletLabel: { color: COLORS.textMuted, fontWeight: '700' },
+  balance: { color: COLORS.text, fontSize: 30, fontWeight: '900', marginTop: 6 },
+  meta: { color: COLORS.textMuted, marginTop: 6, lineHeight: 19 },
+  giftRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
+  giftTitle: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
+  input: { backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 16, padding: 13, color: COLORS.text, marginTop: 12 },
+  userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.rim },
+  userAvatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.glassStrong, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
+  userAvatarText: { color: COLORS.text, fontWeight: '800', fontSize: 18 },
+  userName: { color: COLORS.text, fontWeight: '700' },
+  selected: { color: COLORS.success, fontWeight: '800', marginLeft: 'auto' },
+  selectedLine: { color: COLORS.success, fontWeight: '700', marginTop: 10 },
+  notFound: { color: COLORS.text, backgroundColor: 'rgba(232,160,160,0.25)', borderRadius: 12, padding: 12, marginTop: 12, fontWeight: '700' },
+  section: { color: COLORS.text, fontSize: 19, fontWeight: '800', marginTop: 22, marginBottom: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
+  msg: { color: COLORS.gold, marginTop: 12, lineHeight: 20 },
+  bookTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { backgroundColor: COLORS.bgDeep, borderWidth: 1, borderColor: COLORS.rim, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20 },
+  sheetTitle: { color: COLORS.text, fontSize: 19, fontWeight: '800' },
+  demoNote: { color: COLORS.textMuted, marginVertical: 12, lineHeight: 19 },
+});

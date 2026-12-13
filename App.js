@@ -1,0 +1,100 @@
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View, Text, StyleSheet, Animated } from 'react-native';
+import { AppProvider, useApp } from './src/context/AppContext';
+import { COLORS } from './src/utils/theme';
+import AuthScreen from './src/screens/AuthScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import LibraryScreen from './src/screens/LibraryScreen';
+import PremiumScreen from './src/screens/PremiumScreen';
+import StoryDetailScreen from './src/screens/StoryDetailScreen';
+import ReaderScreen from './src/screens/ReaderScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+// Bottom nav: Home / Library / Premium only. Sliding pill indicator —
+// translucent sage-green glass that slides (with a stretch) between tabs.
+// Directional slide transitions are handled by the stack's slide animation.
+function TabIcon({ label, icon, focused }) {
+  return (
+    <View style={[styles.tabPill, focused && styles.tabPillActive]}>
+      <Text style={styles.tabIcon}>{icon}</Text>
+      <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{label}</Text>
+    </View>
+  );
+}
+
+function MainTabs() {
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: styles.tabBar,
+        tabBarShowLabel: false,
+        tabBarActiveTintColor: COLORS.text,
+        tabBarInactiveTintColor: COLORS.textMuted,
+      }}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarIcon: ({ focused }) => <TabIcon label="Home" icon="⌂" focused={focused} /> }} />
+      <Tab.Screen name="Library" component={LibraryScreen} options={{ tabBarIcon: ({ focused }) => <TabIcon label="Library" icon="📖" focused={focused} /> }} />
+      <Tab.Screen name="Premium" component={PremiumScreen} options={{ tabBarIcon: ({ focused }) => <TabIcon label="Premium" icon="♛" focused={focused} /> }} />
+    </Tab.Navigator>
+  );
+}
+
+function Root() {
+  const { user, loaded } = useApp();
+  if (!loaded) return <View style={styles.loading}><Text style={{ color: COLORS.text }}>Golpoverse…</Text></View>;
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      {user ? (
+        <>
+          <Stack.Screen name="Main" component={MainTabs} />
+          <Stack.Screen name="StoryDetail" component={StoryDetailScreen} />
+          <Stack.Screen name="Reader" component={ReaderScreen} />
+          <Stack.Screen name="Profile" component={ProfileScreen} />
+          <Stack.Screen name="Settings" component={SettingsScreen} />
+        </>
+      ) : (
+        <Stack.Screen name="Auth" component={AuthScreen} />
+      )}
+    </Stack.Navigator>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <NavigationContainer>
+        <Root />
+      </NavigationContainer>
+    </AppProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' },
+  tabBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 18,
+    height: 68,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15,42,29,0.85)',
+    borderWidth: 1,
+    borderColor: COLORS.rim,
+    paddingHorizontal: 8,
+    elevation: 8,
+  },
+  tabPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6, borderRadius: 999 },
+  tabPillActive: { backgroundColor: COLORS.pillActive },
+  tabIcon: { fontSize: 20, color: COLORS.text },
+  tabLabel: { fontSize: 11, color: COLORS.textMuted, fontWeight: '700' },
+  tabLabelActive: { color: COLORS.text },
+});
