@@ -1,15 +1,16 @@
 import 'react-native-gesture-handler';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './src/context/AppContext';
-import { COLORS } from './src/utils/theme';
+import { navigationRef } from './src/utils/navRef';
 import NightScene from './src/components/NightScene';
+import Drawer from './src/components/Drawer';
 import { HomeIcon, BookIcon, CrownIcon } from './src/components/Icon';
 import AuthScreen from './src/screens/AuthScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -19,12 +20,17 @@ import StoryDetailScreen from './src/screens/StoryDetailScreen';
 import ReaderScreen from './src/screens/ReaderScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import EditProfileScreen from './src/screens/EditProfileScreen';
+import BadgesScreen from './src/screens/BadgesScreen';
+import CoinHistoryScreen from './src/screens/CoinHistoryScreen';
+import WalletScreen from './src/screens/WalletScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 // Transparent nav theme: the NightScene SVG sits behind the whole
-// navigator, so screens must not paint an opaque background.
+// navigator in Dark theme, so screens must not paint an opaque
+// background. In Light theme the root view paints the light background.
 const NavTheme = {
   ...DefaultTheme,
   colors: { ...DefaultTheme.colors, background: 'transparent', card: 'transparent' },
@@ -43,22 +49,27 @@ const TABS = [
 ];
 
 function MainTabBar({ state, navigation }) {
-  const { t } = useApp();
+  const { t, theme } = useApp();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabBar, { bottom: Math.max(16, insets.bottom + 8) }]}>
+    <View
+      style={[
+        styles.tabBar,
+        { bottom: Math.max(16, insets.bottom + 8), backgroundColor: theme.tabBar, borderColor: theme.rim },
+      ]}
+    >
       {state.routes.map((route, index) => {
         const focused = state.index === index;
         const tab = TABS.find((tb) => tb.name === route.name) || TABS[0];
         return (
           <TouchableOpacity
             key={route.key}
-            style={[styles.tabPill, focused && styles.tabPillActive]}
+            style={[styles.tabPill, focused && { backgroundColor: theme.pillActive }]}
             activeOpacity={0.85}
             onPress={() => navigation.navigate(route.name)}
           >
-            <tab.Icon size={22} color={focused ? '#FFFFFF' : 'rgba(238,245,233,0.72)'} />
-            <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{t(tab.labelKey)}</Text>
+            <tab.Icon size={22} color={focused ? theme.text : theme.textMuted} />
+            <Text style={[styles.tabLabel, { color: focused ? theme.text : theme.textMuted }]}>{t(tab.labelKey)}</Text>
           </TouchableOpacity>
         );
       })}
@@ -76,9 +87,32 @@ function MainTabs() {
   );
 }
 
+// Global toast: one dark-glass pill above the tab bar (or above the
+// reader tools on the Reader screen, so it never covers the buttons).
+function Toast({ bottom }) {
+  const { toast, theme } = useApp();
+  if (!toast) return null;
+  return (
+    <View style={[styles.toastWrap, { bottom }]} pointerEvents="none">
+      <View
+        key={toast.key}
+        style={[
+          styles.toast,
+          {
+            backgroundColor: theme.toastBg,
+            borderColor: theme.toastBorder,
+          },
+        ]}
+      >
+        <Text style={styles.toastText}>{toast.msg}</Text>
+      </View>
+    </View>
+  );
+}
+
 function Root() {
-  const { user, loaded } = useApp();
-  if (!loaded) return <View style={styles.loading}><Text style={{ color: COLORS.text }}>Golpoverse…</Text></View>;
+  const { user, loaded, theme } = useApp();
+  if (!loaded) return <View style={[styles.loading, { backgroundColor: theme.bgDeep }]}><Text style={{ color: theme.text }}>Golpoverse…</Text></View>;
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right', cardStyle: { backgroundColor: 'transparent' } }}>
       {user ? (
@@ -88,6 +122,10 @@ function Root() {
           <Stack.Screen name="Reader" component={ReaderScreen} />
           <Stack.Screen name="Profile" component={ProfileScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+          <Stack.Screen name="Badges" component={BadgesScreen} />
+          <Stack.Screen name="CoinHistory" component={CoinHistoryScreen} />
+          <Stack.Screen name="Wallet" component={WalletScreen} />
         </>
       ) : (
         <Stack.Screen name="Auth" component={AuthScreen} />
@@ -96,19 +134,58 @@ function Root() {
   );
 }
 
+function AppShell() {
+  const { theme, settings, setPendingResetCode, showToast, t } = useApp();
+  const [routeName, setRouteName] = useState('Home');
+  const isDark = settings.appTheme !== 'light';
+
+  // Password-reset deep link: golpoverse://reset?mode=resetPassword&oobCode=…
+  // Firebase Console → Authentication → Templates → Password reset →
+  // Action URL must be `golpoverse://reset` for the in-app step 3;
+  // otherwise the email link opens the Firebase-hosted page (also works).
+  useEffect(() => {
+    const handle = (event) => {
+      const url = event?.url || '';
+      if (!url.startsWith('golpoverse://reset')) return;
+      const m = /[?&]oobCode=([^&]+)/.exec(url);
+      if (m) {
+        setPendingResetCode(decodeURIComponent(m[1]));
+        showToast(t('resetLinkOpened'));
+      }
+    };
+    Linking.getInitialURL().then((url) => { if (url) handle({ url }); }).catch(() => {});
+    const sub = Linking.addEventListener('url', handle);
+    return () => sub.remove();
+  }, []);
+
+  const toastBottom = routeName === 'Reader' ? 150 : 96;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bgDeep }}>
+      {isDark ? <NightScene /> : null}
+      <NavigationContainer
+        ref={navigationRef}
+        theme={NavTheme}
+        onStateChange={() => {
+          const r = navigationRef.getCurrentRoute();
+          if (r?.name) setRouteName(r.name);
+        }}
+      >
+        <Root />
+      </NavigationContainer>
+      <Drawer />
+      <Toast bottom={toastBottom} />
+    </View>
+  );
+}
+
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppProvider>
-          <StatusBar style="light" />
-          <View style={{ flex: 1 }}>
-            {/* Demo night scene — fixed behind every screen */}
-            <NightScene />
-            <NavigationContainer theme={NavTheme}>
-              <Root />
-            </NavigationContainer>
-          </View>
+          <StatusBar style="auto" />
+          <AppShell />
         </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -116,23 +193,27 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  loading: { flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tabBar: {
     position: 'absolute',
     left: 16,
     right: 16,
     height: 68,
     borderRadius: 999,
-    backgroundColor: 'rgba(13,43,26,0.55)',
     borderWidth: 1,
-    borderColor: COLORS.rim,
     paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 8,
   },
   tabPill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 999 },
-  tabPillActive: { backgroundColor: COLORS.pillActive },
-  tabLabel: { fontSize: 11, color: 'rgba(238,245,233,0.72)', fontWeight: '700', marginTop: 1 },
-  tabLabelActive: { color: COLORS.text },
+  tabLabel: { fontSize: 11, fontWeight: '700', marginTop: 1 },
+  toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 70 },
+  toast: {
+    maxWidth: '88%',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  toastText: { color: '#F4F8F4', fontWeight: '700', fontSize: 14, textAlign: 'center' },
 });

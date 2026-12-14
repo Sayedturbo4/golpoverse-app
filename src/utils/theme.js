@@ -3,6 +3,11 @@
 // a solid #0D2B1A base; screens are transparent so it shows through.
 // Glass = transparent fill + thin bright rim + soft shadow only, NO blur,
 // NO frost, NO white fill, NO shine/glare.
+//
+// Build #9 adds a Light theme (NightScene hidden, soft off-white bg) and
+// coin styles. Screens read the active theme from AppContext
+// (`const { theme } = useApp()`); token names match COLORS so the
+// replacement is mechanical. COLORS stays as the Dark set for compat.
 export const COLORS = {
   bg: '#0D2B1A',
   bgDeep: '#081D10',
@@ -19,14 +24,73 @@ export const COLORS = {
   pillActive: 'rgba(188,230,172,0.40)',
   danger: '#E8A0A0',
   success: '#9ED6A5',
+  card: 'rgba(255,255,255,0.08)',
+  tabBar: 'rgba(13,43,26,0.55)',
+  toastBg: 'rgba(13,43,26,0.94)',
+  toastBorder: 'rgba(216,185,104,0.45)',
+};
+
+export const THEMES = {
+  dark: { ...COLORS },
+  light: {
+    bg: '#EFF3EA',
+    bgDeep: '#E7EFE3',
+    green: '#375534',
+    sage: '#6B9071',
+    pale: '#5A7A63',
+    cream: '#E3EED4',
+    text: '#36483C',
+    textMuted: 'rgba(54,72,60,0.72)',
+    gold: '#8A6D2B',
+    glass: 'rgba(251,252,248,0.82)',
+    glassStrong: 'rgba(251,252,248,0.95)',
+    rim: 'rgba(105,135,112,0.25)',
+    pillActive: 'rgba(188,230,172,0.55)',
+    danger: '#B04A4A',
+    success: '#2E7D4F',
+    card: 'rgba(251,252,248,0.9)',
+    tabBar: 'rgba(251,252,248,0.9)',
+    toastBg: 'rgba(54,72,60,0.94)',
+    toastBorder: 'rgba(216,185,104,0.4)',
+  },
+};
+
+// Coin styles — demo radial gradients rebuilt as a solid disc + inner
+// ring (no expo-linear-gradient in the project). The "G" is deep green in
+// every style so it stays readable in Dark mode too.
+export const COIN_STYLES = {
+  sage: {
+    disc: '#94BA95',
+    rim: 'rgba(38,76,50,0.8)',
+    g: '#173D27',
+    ring: 'rgba(23,61,39,0.55)',
+  },
+  pearl: {
+    disc: '#DDD9CA',
+    rim: 'rgba(84,104,86,0.65)',
+    g: '#33513F',
+    ring: 'rgba(51,81,63,0.45)',
+  },
+  gold: {
+    disc: '#CDAE67',
+    rim: 'rgba(102,74,20,0.7)',
+    g: '#5F430E',
+    ring: 'rgba(95,67,14,0.5)',
+  },
 };
 
 export const FONT_SIZES = { Small: 15, Medium: 18, Large: 21 };
 
+// Reader page themes — final demo values (00:07, 2026-12-15).
+// Light: soft green-tinted white; Dark: soft sage green (not black);
+// Old Book: deeper parchment. All paragraphs full contrast.
 export const READER_THEMES = {
-  Light: { bg: '#EDE8D8', text: '#1E2A20', muted: '#5A6B5A' },
-  Dark: { bg: '#12211A', text: '#F2F2EA', muted: '#AEC3B0' },
-  'Old Book': { bg: '#E8DCC0', text: '#3A2E1A', muted: '#7A6A4A' },
+  Light: { bg: '#e3e8d5', text: '#2b3a2e', muted: '#5c6e60' },
+  Dark: { bg: '#466552', text: '#f4f8f1', muted: '#c3d4c5' },
+  'Old Book': { bg: '#eadbb6', text: '#372a16', muted: '#6e5c38' },
 };
+
+// Reader text-size steps (A− / A+), default index 1 (16.5). Persisted.
+export const READER_SIZES = [15, 16.5, 18, 19.5];
 
 export const LANGUAGES = ['English', 'Bengali', 'Hindi', 'Urdu', 'Spanish', 'Arabic', 'French'];

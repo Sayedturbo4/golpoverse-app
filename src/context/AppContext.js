@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createUserWithEmailAndPassword,
@@ -6,22 +6,36 @@ import {
   signOut,
   onAuthStateChanged,
   updateProfile as updateFirebaseProfile,
+  sendPasswordResetEmail,
+  confirmPasswordReset,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db, FIREBASE_CONFIGURED } from '../firebase/config';
 import { checkUsernameAvailable } from '../data/users';
 import { translate } from '../utils/strings';
+import { THEMES } from '../utils/theme';
+import { nowStamp, demoTrxId, demoGiftId } from '../utils/format';
+import { SEED_TXNS, txnTotals as calcTxnTotals } from '../data/transactions';
+import { BADGES, DEFAULT_BADGES } from '../data/badges';
+import { DEFAULT_COVER } from '../data/covers';
+import { normalizeSocial } from '../utils/socialLinks';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
+// Build #9: appTheme (dark/light), coinStyle (sage/pearl/gold) and
+// readerSizeIdx (0–3, READER_SIZES) are persisted settings. The old
+// fontSize/readingMode keys are kept so old saved state still merges.
 const DEFAULT_SETTINGS = {
-  fontSize: 'Medium', // Small | Medium | Large
-  readingMode: 'Light', // Light | Dark | Old Book
+  fontSize: 'Medium', // Small | Medium | Large (legacy)
+  readingMode: 'Light', // Light | Dark | Old Book (legacy)
   notifications: true,
   wifiOnly: true,
   language: 'English',
   twoFactor: false,
+  appTheme: 'dark', // 'dark' | 'light'
+  coinStyle: 'sage', // 'sage' | 'pearl' | 'gold'
+  readerSizeIdx: 1, // index into READER_SIZES [15, 16.5, 18, 19.5]
 };
 
 const DEMO_USER = {
@@ -31,11 +45,35 @@ const DEMO_USER = {
   phone: '',
   photo: null,
   coins: 250,
+  bio: '',
+  address: 'Dhaka',
+  gender: '',
+  aboutPublic: true,
+  socials: [],
+  cover: DEFAULT_COVER,
+  badges: { ...DEFAULT_BADGES },
+  transactions: [...SEED_TXNS],
 };
 
 const STATE_KEY = 'golpoverse-state-v1';
 const USERNAME_MAP_KEY = 'golpoverse-username-map-v1';
 const profileKey = (uid) => `golpoverse-profile-${uid}`;
+
+// Fill in build #9 profile fields for profiles saved before build #9.
+function withProfileDefaults(p) {
+  return {
+    bio: '',
+    address: 'Dhaka',
+    gender: '',
+    aboutPublic: true,
+    socials: [],
+    cover: DEFAULT_COVER,
+    badges: { ...DEFAULT_BADGES },
+    transactions: [...SEED_TXNS],
+    ...p,
+    badges: { ...DEFAULT_BADGES, ...((p && p.badges) || {}) },
+  };
+}
 
 function firebaseErrorMessage(e) {
   const code = e && e.code ? String(e.code) : '';
@@ -46,6 +84,7 @@ function firebaseErrorMessage(e) {
   if (code === 'auth/too-many-requests') return 'Too many attempts — wait a little and try again.';
   if (code === 'auth/network-request-failed') return 'Check your internet and try again.';
   if (code === 'auth/operation-not-allowed') return 'Email login is not enabled for this app yet.';
+  if (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') return 'This reset link has expired — send a new one.';
   return 'Something went wrong — try again.';
 }
 
@@ -58,8 +97,29 @@ export function AppProvider({ children }) {
   const [loaded, setLoaded] = useState(false);
   const [pending2FA, setPending2FA] = useState(false);
   const [pendingAuth, setPendingAuth] = useState(null);
+  // Build #9 state
+  const [readerMode, setReaderMode] = useState('dark'); // 'light' | 'dark' | 'oldbook'
+  const [toast, setToast] = useState(null); // { msg, key } — auto-dismissed
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingResetCode, setPendingResetCode] = useState(null);
+  const toastTimer = useRef(null);
 
   const t = (key) => translate(settings.language, key);
+  const theme = THEMES[settings.appTheme] || THEMES.dark;
+
+  // ---- toast (single dark-glass pill, auto-dismiss 2.6s) --------------
+  const showToast = (msg) => {
+    if (!msg) return;
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ msg, key: Date.now() });
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
+  };
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
+
+  const openDrawer = () => setDrawerOpen(true);
+  const closeDrawer = () => setDrawerOpen(false);
 
   // ---- local helpers -------------------------------------------------
   const loadUsernameMap = async () => {
@@ -89,6 +149,20 @@ export function AppProvider({ children }) {
     return map[u] || null;
   };
 
+  // Remote availability check (Firestore usernames registry). Returns
+  // 'taken' | 'available' | 'unknown' (unknown = rules/network blocked it;
+  // callers fall back to the local check then).
+  const checkUsernameRemote = async (username) => {
+    const u = String(username || '').trim().toLowerCase();
+    if (!u || !db) return { state: 'unknown' };
+    try {
+      const snap = await getDoc(doc(db, 'usernames', u));
+      return { state: snap.exists() ? 'taken' : 'available' };
+    } catch (e) {
+      return { state: 'unknown' };
+    }
+  };
+
   const applyFirebaseUser = async (fbUser) => {
     const uid = fbUser.uid;
     const email = fbUser.email || '';
@@ -99,9 +173,9 @@ export function AppProvider({ children }) {
     } catch (e) { /* no saved profile yet */ }
     if (!profile) {
       const base = (email.split('@')[0] || 'golpo.reader').toLowerCase().replace(/[^a-z0-9._]/g, '') || 'golpo.reader';
-      profile = { name: fbUser.displayName || base, username: base, email, coins: 250, uid };
+      profile = withProfileDefaults({ name: fbUser.displayName || base, username: base, email, coins: 250, uid });
     } else {
-      profile = { ...profile, email: email || profile.email, uid };
+      profile = withProfileDefaults({ ...profile, email: email || profile.email, uid });
     }
     setUser(profile);
     return profile;
@@ -118,10 +192,12 @@ export function AppProvider({ children }) {
           if (s.unlocks) setUnlocks(s.unlocks);
           if (s.library) setLibrary(s.library);
           if (typeof s.chaptersRead === 'number') setChaptersRead(s.chaptersRead);
+          if (s.readerMode) setReaderMode(s.readerMode);
+          else if (s.settings && s.settings.appTheme === 'light') setReaderMode('light');
           // When Firebase is configured the session comes from
           // onAuthStateChanged — never restore the old local demo user,
           // so testers start logged out and create real accounts.
-          if (!FIREBASE_CONFIGURED && s.user && s.rememberMe) setUser(s.user);
+          if (!FIREBASE_CONFIGURED && s.user && s.rememberMe) setUser(withProfileDefaults(s.user));
         }
       } catch (e) { /* first run */ }
       setLoaded(true);
@@ -132,11 +208,12 @@ export function AppProvider({ children }) {
     if (!loaded) return;
     AsyncStorage.setItem(
       STATE_KEY,
-      JSON.stringify({ settings, unlocks, library, chaptersRead, user, rememberMe: !!user }),
+      JSON.stringify({ settings, unlocks, library, chaptersRead, user, readerMode, rememberMe: !!user }),
     ).catch(() => {});
-  }, [settings, unlocks, library, chaptersRead, user, loaded]);
+  }, [settings, unlocks, library, chaptersRead, user, readerMode, loaded]);
 
-  // Keep the per-uid profile (name / username / coins) saved.
+  // Keep the per-uid profile (name / username / coins / badges / socials…)
+  // saved.
   useEffect(() => {
     if (!loaded || !user?.uid) return;
     AsyncStorage.setItem(profileKey(user.uid), JSON.stringify(user)).catch(() => {});
@@ -151,6 +228,20 @@ export function AppProvider({ children }) {
     });
     return unsub;
   }, []);
+
+  // ---- theme / coin style / reader size ------------------------------
+  const setAppTheme = (name) => {
+    const next = name === 'light' ? 'light' : 'dark';
+    setSettings((s) => ({ ...s, appTheme: next }));
+    // The reading page follows the app theme — unless Old Book is on.
+    setReaderMode((m) => (m === 'oldbook' ? m : next));
+  };
+  const toggleTheme = () => setAppTheme(settings.appTheme === 'dark' ? 'light' : 'dark');
+  const setCoinStyle = (style) => setSettings((s) => ({ ...s, coinStyle: style }));
+  const setReaderSizeIdx = (idx) => {
+    const n = Math.max(0, Math.min(3, Number(idx) || 0));
+    setSettings((s) => ({ ...s, readerSizeIdx: n }));
+  };
 
   // ---- auth ----------------------------------------------------------
   const login = async ({ identifier, password }) => {
@@ -185,7 +276,7 @@ export function AppProvider({ children }) {
       return { needs2FA: true };
     }
     const name = id.includes('@') ? 'Golpo Reader' : id;
-    setUser({ ...DEMO_USER, name, username: DEMO_USER.username, email: id.includes('@') ? id : DEMO_USER.email });
+    setUser(withProfileDefaults({ ...DEMO_USER, name, username: DEMO_USER.username, email: id.includes('@') ? id : DEMO_USER.email }));
     setPending2FA(false);
     return { ok: true };
   };
@@ -197,10 +288,10 @@ export function AppProvider({ children }) {
       setPendingAuth(null);
       setPending2FA(false);
       if (auth?.currentUser) await applyFirebaseUser(auth.currentUser);
-      else setUser({ ...DEMO_USER, email: pa.email });
+      else setUser(withProfileDefaults({ ...DEMO_USER, email: pa.email }));
       return { ok: true };
     }
-    setUser(DEMO_USER);
+    setUser(withProfileDefaults(DEMO_USER));
     setPending2FA(false);
     return { ok: true };
   };
@@ -226,7 +317,7 @@ export function AppProvider({ children }) {
         const map = await loadUsernameMap();
         map[uname] = mail;
         await saveUsernameMap(map);
-        const profile = { name: name.trim(), username: uname, email: mail, coins: 250, uid };
+        const profile = withProfileDefaults({ name: name.trim(), username: uname, email: mail, coins: 250, uid });
         await saveProfile(uid, profile);
         setUser(profile);
         return { ok: true };
@@ -235,12 +326,12 @@ export function AppProvider({ children }) {
       }
     }
     // No Firebase — local demo signup.
-    setUser({ ...DEMO_USER, name: name.trim(), username: uname, email: mail, coins: 250 });
+    setUser(withProfileDefaults({ ...DEMO_USER, name: name.trim(), username: uname, email: mail, coins: 250 }));
     return { ok: true };
   };
 
   const loginWithDemo = () => {
-    setUser({ ...DEMO_USER });
+    setUser(withProfileDefaults(DEMO_USER));
     setPending2FA(false);
     setPendingAuth(null);
     return { ok: true };
@@ -250,25 +341,86 @@ export function AppProvider({ children }) {
     setUser(null);
     setPending2FA(false);
     setPendingAuth(null);
+    setDrawerOpen(false);
     if (auth) { try { await signOut(auth); } catch (e) {} }
   };
 
-  const updateProfile = async ({ name, username, photo, email }) => {
+  // ---- forgot password (real Firebase reset email + oobCode) ---------
+  // NOTE: for the in-app step 3 (set password here), Firebase Console →
+  // Authentication → Templates → Password reset → Action URL must be
+  // set to `golpoverse://reset`. Otherwise the email link opens the
+  // Firebase-hosted page, which also works — the user then logs in here.
+  const sendPasswordReset = async (email) => {
+    const mail = String(email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { ok: false, message: 'Enter a valid email address.' };
+    if (FIREBASE_CONFIGURED && auth) {
+      try {
+        await sendPasswordResetEmail(auth, mail);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, message: firebaseErrorMessage(e) };
+      }
+    }
+    return { ok: true, demo: true };
+  };
+
+  const confirmNewPassword = async (code, pw) => {
+    if (!code) return { ok: false, message: 'Open the reset link from your email first.' };
+    if (!pw || pw.length < 6) return { ok: false, message: 'Password must be at least 6 characters.' };
+    if (FIREBASE_CONFIGURED && auth) {
+      try {
+        await confirmPasswordReset(auth, code, pw);
+        setPendingResetCode(null);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, message: firebaseErrorMessage(e) };
+      }
+    }
+    setPendingResetCode(null);
+    return { ok: true, demo: true };
+  };
+
+  // ---- profile -------------------------------------------------------
+  const updateProfile = async (patch) => {
     if (!user) return;
-    const next = {
+    const next = withProfileDefaults({
       ...user,
-      name: name ?? user.name,
-      username: username ?? user.username,
-      photo: photo ?? user.photo,
-      email: email ?? user.email,
-    };
+      name: patch.name ?? user.name,
+      username: patch.username ?? user.username,
+      photo: patch.photo ?? user.photo,
+      email: patch.email ?? user.email,
+      bio: patch.bio ?? user.bio,
+      address: patch.address ?? user.address,
+      gender: patch.gender ?? user.gender,
+      aboutPublic: patch.aboutPublic ?? user.aboutPublic,
+      socials: patch.socials ?? user.socials,
+      cover: patch.cover ?? user.cover,
+    });
     setUser(next);
     if (next.uid) await saveProfile(next.uid, next);
-    if (auth?.currentUser && name && name !== user.name) {
-      try { await updateFirebaseProfile(auth.currentUser, { displayName: name }); } catch (e) {}
+    if (auth?.currentUser && patch.name && patch.name !== user.name) {
+      try { await updateFirebaseProfile(auth.currentUser, { displayName: patch.name }); } catch (e) {}
     }
   };
 
+  const setCover = (cover) => updateProfile({ cover });
+  const setAboutPublic = (v) => updateProfile({ aboutPublic: !!v });
+
+  // Social links: multiple per platform, only exact duplicates refused.
+  const addSocialLink = (platform, input, label) => {
+    const url = normalizeSocial(platform, input);
+    if (!url) return { ok: false, reason: 'invalid' };
+    const socials = user?.socials || [];
+    if (socials.some((s) => s.url === url)) return { ok: false, reason: 'duplicate' };
+    updateProfile({ socials: [...socials, { platform, url, label: String(label || '').trim() }] });
+    return { ok: true, url };
+  };
+  const removeSocialLink = (index) => {
+    const socials = user?.socials || [];
+    updateProfile({ socials: socials.filter((_, i) => i !== index) });
+  };
+
+  // ---- coins / transactions ------------------------------------------
   const addCoins = (n) => setUser((u) => (u ? { ...u, coins: u.coins + n } : u));
   const spendCoins = (n) => {
     if (!user || user.coins < n) return false;
@@ -276,15 +428,63 @@ export function AppProvider({ children }) {
     return true;
   };
 
+  const addTxn = (tx) => {
+    const entry = { id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`, date: nowStamp(), ...tx };
+    setUser((u) => (u ? { ...u, transactions: [entry, ...(u.transactions || [])].slice(0, 200) } : u));
+    return entry;
+  };
+  const txnTotals = () => calcTxnTotals(user?.transactions || []);
+
+  // Coin purchase (demo billing): adds the coins and writes the purchase
+  // record. The GPA-style id is a demo id until real Play Billing lands.
+  const recordPurchase = (pack) => {
+    addCoins(pack.coins);
+    addTxn({ kind: 'purchase', label: `${pack.coins} Coins pack`, coins: pack.coins, meta: `${demoTrxId()} · $${Number(pack.price).toFixed(2)}` });
+  };
+  const recordGiftOut = (pack, giftTo) => {
+    addTxn({ kind: 'gift-out', label: `Gift to ${giftTo.username}`, coins: -pack.coins, meta: demoGiftId() });
+  };
+  const recordUnlock = (story) => {
+    addTxn({ kind: 'spent', label: `Unlocked “${story.title}”`, coins: -story.unlockCoins, meta: `${story.unlockCoins} Coins · ${story.unlockDays} days` });
+  };
+
   const unlockWithCoins = (story) => {
     if (!spendCoins(story.unlockCoins)) return false;
     setUnlocks((prev) => ({ ...prev, [story.id]: { until: Date.now() + story.unlockDays * 86400000 } }));
+    recordUnlock(story);
     return true;
   };
   const buyForever = (story) => {
+    // Buying forever is a dollar purchase — no Coin History entry (demo).
     setUnlocks((prev) => ({ ...prev, [story.id]: { forever: true } }));
   };
   const addToLibrary = (id) => setLibrary((l) => (l.includes(id) ? l : [...l, id]));
+
+  // ---- badges --------------------------------------------------------
+  const buyBadge = (id) => {
+    const badge = BADGES.find((b) => b.id === id);
+    if (!badge || !user) return { ok: false };
+    const cur = (user.badges || {})[id] || { owned: false, equipped: false };
+    if (cur.owned) {
+      equipBadge(id);
+      return { ok: true, alreadyOwned: true };
+    }
+    if (user.coins < badge.price) return { ok: false, reason: 'notEnough' };
+    spendCoins(badge.price);
+    setUser((u) => ({
+      ...u,
+      badges: { ...(u.badges || {}), [id]: { owned: true, equipped: true } },
+    }));
+    addTxn({ kind: 'spent', label: `${t(badge.nameKey)} badge`, coins: -badge.price, meta: `Badge · ${badge.price} Coins` });
+    return { ok: true };
+  };
+  const equipBadge = (id) => {
+    setUser((u) => {
+      const cur = (u?.badges || {})[id];
+      if (!cur || !cur.owned) return u;
+      return { ...u, badges: { ...(u.badges || {}), [id]: { ...cur, equipped: !cur.equipped } } };
+    });
+  };
 
   const updateSettings = (patch) => setSettings((s) => ({ ...s, ...patch }));
 
@@ -292,8 +492,16 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         loaded, user, settings, unlocks, library, chaptersRead, pending2FA,
+        theme, readerMode, setReaderMode, toggleTheme, setAppTheme,
+        setCoinStyle, setReaderSizeIdx,
+        toast, showToast, drawerOpen, openDrawer, closeDrawer,
+        pendingResetCode, setPendingResetCode,
+        sendPasswordReset, confirmNewPassword, checkUsernameRemote,
         login, verify2FA, signUp, loginWithDemo, logout, updateProfile,
+        setCover, setAboutPublic, addSocialLink, removeSocialLink,
         addCoins, spendCoins, unlockWithCoins, buyForever, addToLibrary,
+        addTxn, txnTotals, recordPurchase, recordGiftOut,
+        buyBadge, equipBadge,
         updateSettings, setChaptersRead, t,
       }}
     >

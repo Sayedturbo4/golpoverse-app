@@ -1,22 +1,42 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { COLORS } from '../utils/theme';
+import { useApp } from '../context/AppContext';
+import { Coin } from './Icon';
 import { formatPrice } from '../data/coinPacks';
-import { GoldCoin } from './Icon';
 
-// Coin pack card with a glass Buy button beside the coins.
-export function CoinPackCard({ pack, giftMode, onBuy }) {
+// Selected-pack card (Premium CTA pattern): tap selects, the gold CTA
+// at the bottom buys. No per-card Buy button — the demo's pattern.
+export function CoinPackCard({ pack, selected, onSelect }) {
+  const { theme, settings } = useApp();
+  const tagBg = pack.tag === 'BEST VALUE' ? '#B8944F' : theme.gold;
   return (
-    <View style={styles.card}>
-      {pack.tag ? <Text style={styles.tag}>{pack.tag}</Text> : null}
-      <View style={styles.coinsRow}><GoldCoin size={18} /><Text style={styles.coins}>{pack.coins} Coins</Text></View>
-      <Text style={styles.price}>{formatPrice(pack.price)} · Google Play</Text>
-      <TouchableOpacity style={styles.buy} activeOpacity={0.85} onPress={onBuy}>
-        <Text style={styles.buyText}>{giftMode ? 'Gift' : 'Buy'}</Text>
-      </TouchableOpacity>
-    </View>
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onSelect}
+      style={[
+        styles.card,
+        {
+          backgroundColor: selected ? theme.pillActive : theme.glass,
+          borderColor: selected ? theme.gold : theme.rim,
+          borderWidth: selected ? 2 : 1,
+        },
+      ]}
+    >
+      {pack.tag ? (
+        <View style={[styles.tag, { backgroundColor: tagBg }]}>
+          <Text style={styles.tagText}>{pack.tag}</Text>
+        </View>
+      ) : null}
+      <View style={styles.row}>
+        <Coin size={26} styleKey={settings.coinStyle} />
+        <Text style={[styles.coins, { color: theme.text }]}>{pack.coins} Coins</Text>
+      </View>
+      <Text style={[styles.price, { color: theme.textMuted }]}>{formatPrice(pack.price)} · Google Play</Text>
+    </TouchableOpacity>
   );
 }
+
+export default CoinPackCard;
 
 const styles = StyleSheet.create({
   card: {
@@ -26,36 +46,20 @@ const styles = StyleSheet.create({
     width: '47%',
     flexGrow: 0,
     flexShrink: 0,
-    backgroundColor: COLORS.glass,
-    borderWidth: 1,
-    borderColor: COLORS.rim,
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 14,
-    margin: 5,
-    minHeight: 132,
+    marginBottom: 12,
   },
   tag: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(216,185,104,0.25)',
-    color: COLORS.gold,
-    fontSize: 10,
-    fontWeight: '800',
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 999,
-    marginBottom: 6,
   },
-  coinsRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  coins: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
-  price: { color: COLORS.textMuted, fontSize: 13, marginTop: 4 },
-  buy: {
-    marginTop: 10,
-    backgroundColor: 'rgba(216,185,104,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(216,185,104,0.55)',
-    borderRadius: 999,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  buyText: { color: COLORS.gold, fontWeight: '800', fontSize: 14 },
+  tagText: { color: '#0D2B1A', fontSize: 10, fontWeight: '900' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  coins: { fontSize: 16, fontWeight: '800' },
+  price: { fontSize: 13, marginTop: 6 },
 });

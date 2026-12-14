@@ -1,23 +1,31 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Image, Switch, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Switch, Alert, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../context/AppContext';
-import { checkUsernameAvailable } from '../data/users';
-import { COLORS } from '../utils/theme';
+import { LIBRARY_STORIES } from '../data/stories';
+import { coverColors } from '../data/covers';
+import { BADGES } from '../data/badges';
+import { platformById, socialDisplay } from '../utils/socialLinks';
 import { GlassCard } from '../components/Glass';
-import { BookIcon, DownloadIcon, BellIcon, WifiIcon, SettingsIcon, LogoutIcon, CodeIcon, CameraIcon } from '../components/Icon';
+import { BookIcon, DownloadIcon, CameraIcon, BadgeIcon, SocialIcon, ExternalLinkIcon } from '../components/Icon';
+import CoverPicker from '../components/CoverPicker';
 
-// Profile: photo upload, edit name + username (auto-check), stats,
-// My Library, Downloads (offline), toggles, Settings, Log out, Developer.
+// Profile (final demo order): cover + avatar + name/badges + stats,
+// My Library, Downloads, "Show About publicly" toggle, About card
+// (Address, Gender), Social links at the very bottom. About + socials
+// show only when public; otherwise a private note. Editing lives in
+// Settings → Edit profile — no inline editing here, no menu rows.
+// Build #9: theme-aware; cover is a preset colour pair or an upload
+// (the demo's photos can't be snapshot-pushed).
+const PEEKABOO = require('../../assets/golpoverse-option-2-peekaboo-2-app-icon-512.png');
+const GENDER_KEYS = { male: 'male', female: 'female', other: 'otherGender', prefer: 'preferNotSay' };
+
 export default function ProfileScreen({ navigation }) {
-  const { user, updateProfile, logout, settings, updateSettings, library, chaptersRead, unlocks, t } = useApp();
+  const { user, updateProfile, unlocks, library, chaptersRead, t, theme, showToast, setAboutPublic } = useApp();
   const insets = useSafeAreaInsets();
-  const [name, setName] = useState(user?.name || '');
-  const [username, setUsername] = useState(user?.username || '');
-  const [msg, setMsg] = useState('');
-
-  const check = checkUsernameAvailable(username);
+  const styles = makeStyles(theme);
+  const [coverPicker, setCoverPicker] = useState(false);
 
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -25,98 +33,254 @@ export default function ProfileScreen({ navigation }) {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
     if (!res.canceled && res.assets?.[0]?.uri) {
       updateProfile({ photo: res.assets[0].uri });
-      setMsg('Profile photo updated.');
+      showToast(t('profileUpdated'));
     }
   };
 
-  const saveProfile = () => {
-    if (username.toLowerCase() !== user.username && check.state !== 'available') {
-      setMsg(check.message || 'Choose an available username.'); return;
+  const equipped = user?.badges ? BADGES.filter((b) => user.badges[b.id]?.equipped) : [];
+  const cover = coverColors(user?.cover);
+  const unlockedCount = Object.keys(unlocks || {}).length;
+  const isPublic = user?.aboutPublic !== false;
+
+  const openLink = async (url) => {
+    try {
+      const ok = await Linking.canOpenURL(url);
+      if (ok) await Linking.openURL(url);
+      else showToast(t('linkInvalid'));
+    } catch (e) {
+      showToast(t('linkInvalid'));
     }
-    updateProfile({ name: name.trim(), username: username.toLowerCase() });
-    setMsg('Profile saved — updated everywhere, including Settings.');
   };
 
-  const row = (iconNode, label, right, onPress) => (
-    <TouchableOpacity style={styles.row} onPress={onPress}>
-      <View style={styles.rowIcon}>{iconNode}</View>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowRight}>{right || ''}</Text>
-    </TouchableOpacity>
-  );
+  const onTogglePublic = (v) => {
+    setAboutPublic(v);
+    showToast(v ? t('aboutNowPublic') : t('aboutNowPrivate'));
+  };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
-      <Text style={styles.title}>{t('profTitle')}</Text>
-      <GlassCard style={{ alignItems: 'center' }}>
-        <TouchableOpacity onPress={pickPhoto} style={styles.avatarWrap}>
-          {user?.photo ? <Image source={{ uri: user.photo }} style={styles.avatarImg} /> : <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>}
-          <View style={styles.camera}><CameraIcon size={15} color="#FFFFFF" /></View>
+    <ScrollView
+      style={styles.wrap}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: 148 }]}
+    >
+      {/* Cover */}
+      <View style={styles.coverWrap}>
+        {cover ? (
+          <View style={styles.coverBands}>
+            <View style={[styles.coverTop, { backgroundColor: cover[0] }]} />
+            <View style={[styles.coverBottom, { backgroundColor: cover[1] }]} />
+            <View style={styles.moon} />
+          </View>
+        ) : (
+          <Image source={{ uri: user?.cover }} style={styles.coverImg} />
+        )}
+        <View style={styles.brandPill}>
+          <Image source={PEEKABOO} style={styles.brandLogo} />
+          <Text style={styles.brandText}>Golpoverse</Text>
+        </View>
+        <TouchableOpacity activeOpacity={0.85} style={styles.coverCam} onPress={() => setCoverPicker(true)}>
+          <CameraIcon size={18} color="#FFFFFF" />
         </TouchableOpacity>
-        <TouchableOpacity onPress={pickPhoto}><Text style={styles.changePhoto}>Change photo</Text></TouchableOpacity>
-        <Text style={styles.name}>{user?.name}</Text>
-        <Text style={styles.handle}>@{user?.username} · Dhaka</Text>
-      </GlassCard>
-
-      <View style={styles.stats}>
-        <View style={styles.stat}><Text style={styles.statNum}>{user?.coins ?? 250}</Text><Text style={styles.statLabel}>Coins</Text></View>
-        <View style={styles.stat}><Text style={styles.statNum}>{Object.keys(unlocks).length}</Text><Text style={styles.statLabel}>Unlocked</Text></View>
-        <View style={styles.stat}><Text style={styles.statNum}>{chaptersRead}</Text><Text style={styles.statLabel}>Chapters read</Text></View>
       </View>
 
-      <GlassCard>
-        <Text style={styles.cardTitle}>{t('profEdit')}</Text>
-        <Text style={styles.meta}>{t('profEditHint')}</Text>
-        <Text style={styles.label}>{t('profName')}</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} placeholderTextColor={COLORS.textMuted} />
-        <Text style={styles.label}>{t('profUsername')}</Text>
-        <TextInput style={styles.input} value={username} onChangeText={(v) => setUsername(v.toLowerCase())} autoCapitalize="none" placeholderTextColor={COLORS.textMuted} />
-        {check.state === 'available' && username.toLowerCase() !== user?.username ? <Text style={[styles.check, { color: COLORS.success }]}>✓ This username is available.</Text> : null}
-        {check.state === 'taken' && username.toLowerCase() !== user?.username ? <Text style={[styles.check, { color: COLORS.danger }]}>✕ {check.message}</Text> : null}
-        <TouchableOpacity style={styles.save} onPress={saveProfile}><Text style={styles.saveText}>{t('profSave')}</Text></TouchableOpacity>
-        {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+      {/* Avatar overlapping the cover */}
+      <View style={styles.avatarRow}>
+        <TouchableOpacity activeOpacity={0.85} onPress={pickPhoto} style={styles.avatarWrap}>
+          {user?.photo ? (
+            <Image source={{ uri: user.photo }} style={styles.avatarImg} />
+          ) : (
+            <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>
+          )}
+          <View style={styles.camera}><CameraIcon size={15} color="#FFFFFF" /></View>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.nameRow}>
+        <Text style={styles.name}>{user?.name}</Text>
+        {equipped.map((b) => (
+          <BadgeIcon key={b.id} kind={b.kind} size={20} />
+        ))}
+      </View>
+      <Text style={styles.handle}>@{user?.username} · {user?.address || 'Dhaka'}</Text>
+      {user?.bio ? <Text style={styles.bio}>{user.bio}</Text> : null}
+      {equipped.length > 0 ? (
+        <View style={styles.badgeChips}>
+          {equipped.map((b) => (
+            <View key={b.id} style={[styles.badgeChip, { backgroundColor: theme.glass, borderColor: theme.rim }]}>
+              <BadgeIcon kind={b.kind} size={16} />
+              <Text style={[styles.badgeChipText, { color: theme.text }]}>{t(b.nameKey)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {/* Stats */}
+      <View style={styles.stats}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => navigation.navigate('Wallet')}>
+          <Text style={styles.statNum}>{user?.coins ?? 250}</Text>
+          <Text style={styles.statLabel}>Coins</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => navigation.navigate('Library')}>
+          <Text style={styles.statNum}>{unlockedCount}</Text>
+          <Text style={styles.statLabel}>Unlocked</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => showToast(t('comingSoon'))}>
+          <Text style={styles.statNum}>{chaptersRead}</Text>
+          <Text style={styles.statLabel}>Chapters read</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Menu rows */}
+      <GlassCard style={{ marginTop: 14 }}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.row} onPress={() => navigation.navigate('Library')}>
+          <View style={styles.rowIcon}><BookIcon size={19} color={theme.text} /></View>
+          <Text style={styles.rowLabel}>{t('myLibrary')}</Text>
+          <Text style={styles.rowRight}>{LIBRARY_STORIES.length} stories · {unlockedCount} unlocked</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} style={[styles.row, styles.rowLast]} onPress={() => showToast(t('comingSoon'))}>
+          <View style={styles.rowIcon}><DownloadIcon size={19} color={theme.text} /></View>
+          <Text style={styles.rowLabel}>{t('downloads')}</Text>
+          <Text style={styles.rowRight}>{t('downloadsSub')}</Text>
+        </TouchableOpacity>
       </GlassCard>
 
+      {/* About visibility toggle */}
       <GlassCard style={{ marginTop: 14 }}>
-        {row(<BookIcon size={19} color={COLORS.text} />, t('profLibrary'), `${library.length} stories`, () => navigation.navigate('Library'))}
-        {row(<DownloadIcon size={19} color={COLORS.text} />, t('profDownloads'), t('profOffline'), null)}
-        <View style={styles.row}><View style={styles.rowIcon}><BellIcon size={19} color={COLORS.text} /></View><Text style={styles.rowLabel}>{t('profNotif')}</Text><Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} /></View>
-        <View style={styles.row}><View style={styles.rowIcon}><WifiIcon size={19} color={COLORS.text} /></View><Text style={styles.rowLabel}>{t('profWifi')}</Text><Switch value={settings.wifiOnly} onValueChange={(v) => updateSettings({ wifiOnly: v })} /></View>
-        {row(<SettingsIcon size={19} color={COLORS.text} />, t('profSettings'), t('profAccount'), () => navigation.navigate('Settings'))}
-        {row(<LogoutIcon size={19} color={COLORS.text} />, t('profLogout'), t('profLogoutSub'), () => Alert.alert('Log out?', 'You will need to log in again to keep reading.', [{ text: 'Cancel' }, { text: 'Log out', onPress: logout }]))}
-        {row(<CodeIcon size={19} color={COLORS.text} />, t('profDev'), t('profAdmin'), () => Alert.alert('Developer', 'Admin Panel is a separate website (Firebase free hosting, e.g. admin.golpoverse.com). It opens in your browser.'))}
+        <View style={styles.toggleRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowLabel}>{t('showAboutPublic')}</Text>
+            <Text style={styles.toggleSub}>{isPublic ? t('aboutPublicSub') : t('aboutPrivateSub')}</Text>
+          </View>
+          <Switch value={isPublic} onValueChange={onTogglePublic} />
+        </View>
       </GlassCard>
-      <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
+
+      {isPublic ? (
+        <View>
+          {/* About card */}
+          <GlassCard style={{ marginTop: 14 }}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>{t('about')}</Text>
+              <Text style={styles.publicBadge}>{t('publicBadge')}</Text>
+            </View>
+            <View style={styles.kv}>
+              <Text style={styles.kvLabel}>{t('address')}</Text>
+              <Text style={styles.kvValue}>{user?.address || 'Dhaka'}</Text>
+            </View>
+            <View style={styles.kv}>
+              <Text style={styles.kvLabel}>{t('gender')}</Text>
+              <Text style={styles.kvValue}>{user?.gender ? t(GENDER_KEYS[user.gender] || 'otherGender') : t('notSet')}</Text>
+            </View>
+          </GlassCard>
+
+          {/* Social links at the very bottom */}
+          <GlassCard style={{ marginTop: 14 }}>
+            <Text style={styles.cardTitle}>{t('socialLinks')}</Text>
+            {(user?.socials || []).length === 0 ? (
+              <Text style={styles.meta}>{t('noSocials')}</Text>
+            ) : (
+              (user.socials || []).map((s, i) => (
+                <TouchableOpacity key={`${s.url}-${i}`} activeOpacity={0.85} style={styles.socialRow} onPress={() => openLink(s.url)}>
+                  <SocialIcon platform={s.platform} size={22} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.socialLabel}>{s.label || platformById(s.platform).label}</Text>
+                    <Text style={styles.socialUrl} numberOfLines={1}>{socialDisplay(s.url)}</Text>
+                  </View>
+                  <ExternalLinkIcon size={17} color={theme.textMuted} />
+                </TouchableOpacity>
+              ))
+            )}
+          </GlassCard>
+        </View>
+      ) : (
+        <GlassCard style={{ marginTop: 14 }}>
+          <Text style={styles.cardTitle}>{t('aboutPrivate')}</Text>
+          <Text style={styles.meta}>{t('aboutPrivateNote')}</Text>
+        </GlassCard>
+      )}
+
+      <View style={{ height: 108 }} />
+      <CoverPicker visible={coverPicker} onClose={() => setCoverPicker(false)} />
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
-  title: { color: COLORS.text, fontSize: 28, fontWeight: '900', marginBottom: 12 },
-  avatarWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: COLORS.glassStrong, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: 18, paddingBottom: 148 },
+  coverWrap: { height: 190, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: theme.rim },
+  coverBands: { flex: 1 },
+  coverTop: { height: '58%' },
+  coverBottom: { flex: 1 },
+  coverImg: { flex: 1 },
+  moon: {
+    position: 'absolute',
+    top: 22,
+    right: 26,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(233,229,201,0.9)',
+  },
+  brandPill: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(13,43,26,0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  brandLogo: { width: 20, height: 20, borderRadius: 5 },
+  brandText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  coverCam: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarRow: { alignItems: 'center', marginTop: -48 },
+  avatarWrap: { width: 100, height: 100, borderRadius: 50, backgroundColor: theme.glassStrong, borderWidth: 2, borderColor: theme.bgDeep, alignItems: 'center', justifyContent: 'center' },
   avatarImg: { width: 96, height: 96, borderRadius: 48 },
-  avatarText: { color: COLORS.text, fontSize: 38, fontWeight: '900' },
-  camera: { position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.green, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
-  changePhoto: { color: COLORS.pale, fontWeight: '700', marginTop: 10 },
-  name: { color: COLORS.text, fontSize: 22, fontWeight: '800', marginTop: 10 },
-  handle: { color: COLORS.textMuted, marginTop: 4 },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  stat: { flex: 1, backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 18, padding: 14, alignItems: 'center' },
-  statNum: { color: COLORS.text, fontSize: 22, fontWeight: '900' },
-  statLabel: { color: COLORS.textMuted, marginTop: 4 },
-  cardTitle: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
-  meta: { color: COLORS.textMuted, marginTop: 6, lineHeight: 19 },
-  label: { color: COLORS.text, fontWeight: '700', marginTop: 12, marginBottom: 6 },
-  input: { backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 16, padding: 13, color: COLORS.text },
-  check: { marginTop: 6, fontWeight: '700' },
-  save: { backgroundColor: COLORS.pillActive, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 999, paddingVertical: 12, alignItems: 'center', marginTop: 14 },
-  saveText: { color: COLORS.text, fontWeight: '800' },
-  msg: { color: COLORS.gold, marginTop: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: COLORS.rim },
+  avatarText: { color: theme.text, fontSize: 40, fontWeight: '900' },
+  camera: { position: 'absolute', right: 0, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: theme.green, borderWidth: 1, borderColor: theme.rim, alignItems: 'center', justifyContent: 'center' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
+  name: { color: theme.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  handle: { color: theme.textMuted, marginTop: 4, textAlign: 'center' },
+  bio: { color: theme.text, marginTop: 8, textAlign: 'center', lineHeight: 20 },
+  badgeChips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
+  badgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  badgeChipText: { fontWeight: '700', fontSize: 13 },
+  stats: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  stat: { flex: 1, backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 18, padding: 14, alignItems: 'center' },
+  statNum: { color: theme.text, fontSize: 22, fontWeight: '900' },
+  statLabel: { color: theme.textMuted, marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: theme.rim },
+  rowLast: { borderBottomWidth: 0 },
   rowIcon: { width: 22, alignItems: 'center', justifyContent: 'center' },
-  rowLabel: { color: COLORS.text, fontWeight: '700', flex: 1 },
-  rowRight: { color: COLORS.textMuted },
-  foot: { color: COLORS.textMuted, marginTop: 16, textAlign: 'center', fontSize: 12 },
+  rowLabel: { color: theme.text, fontWeight: '700', flex: 1 },
+  rowRight: { color: theme.textMuted },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toggleSub: { color: theme.textMuted, marginTop: 3, lineHeight: 18 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { color: theme.text, fontSize: 18, fontWeight: '800' },
+  publicBadge: { color: '#0D2B1A', backgroundColor: 'rgba(216,185,104,0.92)', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.rim },
+  kvLabel: { color: theme.textMuted, fontWeight: '700' },
+  kvValue: { color: theme.text, fontWeight: '700' },
+  meta: { color: theme.textMuted, marginTop: 8, lineHeight: 20 },
+  socialRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.rim },
+  socialLabel: { color: theme.text, fontWeight: '700' },
+  socialUrl: { color: theme.textMuted, marginTop: 2, fontSize: 13 },
 });

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIBRARY_STORIES } from '../data/stories';
-import { COLORS } from '../utils/theme';
 import { isUnlocked } from '../utils/format';
 import { GlassCard } from '../components/Glass';
 import { BookIcon, LockIcon } from '../components/Icon';
@@ -13,9 +12,11 @@ const FILTERS = ['List', 'By Month', 'Genre', 'Author', 'Rating', 'Title'];
 // Library: 27 stories, month groups, 3-column cover grid, sort filters.
 // Every filter does something: List = list view, By Month = month groups,
 // Genre = genre groups + genre chips, Author/Rating/Title = sorted grid.
+// Build #9: theme-aware (was hard-coded dark).
 export default function LibraryScreen({ navigation, route }) {
-  const { t, unlocks } = useApp();
+  const { t, unlocks, theme } = useApp();
   const insets = useSafeAreaInsets();
+  const styles = makeStyles(theme);
   const [filter, setFilter] = useState('By Month');
   const [view, setView] = useState('grid');
   const [query, setQuery] = useState('');
@@ -52,7 +53,7 @@ export default function LibraryScreen({ navigation, route }) {
   };
 
   const renderCover = (s) => (
-    <TouchableOpacity key={s.id} style={styles.cover} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
+    <TouchableOpacity key={s.id} style={styles.cover} activeOpacity={0.85} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
       <View style={[styles.coverArt, { backgroundColor: s.color }]}>
         <BookIcon size={28} color="rgba(255,255,255,0.92)" />
         {isUnlocked(unlocks, s.id)
@@ -75,10 +76,10 @@ export default function LibraryScreen({ navigation, route }) {
     <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
       <Text style={styles.title}>{t('libTitle')}</Text>
       <Text style={styles.sub}>{t('libSub')} · {stories.length} shown</Text>
-      <TextInput style={styles.search} placeholder={t('libSearch')} placeholderTextColor={COLORS.textMuted} value={query} onChangeText={setQuery} />
+      <TextInput style={styles.search} placeholder={t('libSearch')} placeholderTextColor={theme.textMuted} value={query} onChangeText={setQuery} />
       <View style={styles.filters}>
         {FILTERS.map((f) => (
-          <TouchableOpacity key={f} style={[styles.chip, filter === f && styles.chipActive]} onPress={() => onFilter(f)}>
+          <TouchableOpacity key={f} style={[styles.chip, filter === f && styles.chipActive]} activeOpacity={0.85} onPress={() => onFilter(f)}>
             <Text style={styles.chipText}>{f}</Text>
           </TouchableOpacity>
         ))}
@@ -86,15 +87,15 @@ export default function LibraryScreen({ navigation, route }) {
       {grouped ? (
         <View style={styles.filters}>
           {genres.map((g) => (
-            <TouchableOpacity key={g} style={[styles.chip, genreSel === g && styles.chipActive]} onPress={() => setGenreSel(g)}>
+            <TouchableOpacity key={g} style={[styles.chip, genreSel === g && styles.chipActive]} activeOpacity={0.85} onPress={() => setGenreSel(g)}>
               <Text style={styles.chipText}>{g}</Text>
             </TouchableOpacity>
           ))}
         </View>
       ) : null}
       <View style={styles.viewRow}>
-        <TouchableOpacity onPress={() => setView('grid')}><Text style={view === 'grid' ? styles.viewActive : styles.view}>{t('libGrid')}</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setView('list')}><Text style={view === 'list' ? styles.viewActive : styles.view}>{t('libList')}</Text></TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setView('grid')}><Text style={view === 'grid' ? styles.viewActive : styles.view}>{t('libGrid')}</Text></TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setView('list')}><Text style={view === 'list' ? styles.viewActive : styles.view}>{t('libList')}</Text></TouchableOpacity>
       </View>
 
       {view === 'list' ? (
@@ -120,27 +121,27 @@ export default function LibraryScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
-  title: { color: COLORS.text, fontSize: 28, fontWeight: '900' },
-  sub: { color: COLORS.textMuted, marginTop: 4 },
-  search: { backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 16, padding: 12, color: COLORS.text, marginTop: 14 },
+  title: { color: theme.text, fontSize: 28, fontWeight: '900' },
+  sub: { color: theme.textMuted, marginTop: 4 },
+  search: { backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 16, padding: 12, color: theme.text, marginTop: 14 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  chipActive: { backgroundColor: COLORS.pillActive },
-  chipText: { color: COLORS.text, fontSize: 13, fontWeight: '700' },
+  chip: { backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chipActive: { backgroundColor: theme.pillActive },
+  chipText: { color: theme.text, fontSize: 13, fontWeight: '700' },
   viewRow: { flexDirection: 'row', gap: 16, marginTop: 14 },
-  view: { color: COLORS.textMuted, fontWeight: '700' },
-  viewActive: { color: COLORS.text, fontWeight: '800', textDecorationLine: 'underline' },
-  month: { color: COLORS.text, fontSize: 16, fontWeight: '800', marginTop: 18, marginBottom: 10 },
+  view: { color: theme.textMuted, fontWeight: '700' },
+  viewActive: { color: theme.text, fontWeight: '800', textDecorationLine: 'underline' },
+  month: { color: theme.text, fontSize: 16, fontWeight: '800', marginTop: 18, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   cover: { width: '31%', marginBottom: 16 },
-  coverArt: { height: 120, borderRadius: 14, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
+  coverArt: { height: 120, borderRadius: 14, borderWidth: 1, borderColor: theme.rim, alignItems: 'center', justifyContent: 'center' },
   freeBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(216,185,104,0.92)', color: '#0D2B1A', fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   lockBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
-  coverTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
-  coverMeta: { color: COLORS.textMuted, fontSize: 12 },
-  listTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
-  listMeta: { color: COLORS.textMuted, marginTop: 4 },
+  coverTitle: { color: theme.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
+  coverMeta: { color: theme.textMuted, fontSize: 12 },
+  listTitle: { color: theme.text, fontSize: 16, fontWeight: '700' },
+  listMeta: { color: theme.textMuted, marginTop: 4 },
 });
