@@ -1,66 +1,113 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIBRARY_STORIES } from '../data/stories';
 import { COLORS } from '../utils/theme';
 import { GlassCard } from '../components/Glass';
+import { useApp } from '../context/AppContext';
 
 const FILTERS = ['List', 'By Month', 'Genre', 'Author', 'Rating', 'Title'];
 
 // Library: 27 stories, month groups, 3-column cover grid, sort filters.
-export default function LibraryScreen({ navigation }) {
+// Every filter does something: List = list view, By Month = month groups,
+// Genre = genre groups + genre chips, Author/Rating/Title = sorted grid.
+export default function LibraryScreen({ navigation, route }) {
+  const { t } = useApp();
+  const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState('By Month');
   const [view, setView] = useState('grid');
   const [query, setQuery] = useState('');
+  const [genreSel, setGenreSel] = useState('All');
+
+  // Opened from Home's "Browse by mood" chip: pre-select that genre.
+  useEffect(() => {
+    if (route?.params?.genre) {
+      setGenreSel(route.params.genre);
+      setFilter('Genre');
+      setView('grid');
+    }
+  }, [route?.params?.genre]);
+
+  const genres = useMemo(() => ['All', ...new Set(LIBRARY_STORIES.map((s) => s.genre))], []);
 
   const stories = useMemo(() => {
     let list = LIBRARY_STORIES.filter((s) => (s.title + s.author).toLowerCase().includes(query.toLowerCase()));
+    if (filter === 'Genre' && genreSel !== 'All') list = list.filter((s) => s.genre === genreSel);
     if (filter === 'Rating') list = [...list].sort((a, b) => b.rating - a.rating);
     if (filter === 'Title') list = [...list].sort((a, b) => a.title.localeCompare(b.title));
     if (filter === 'Author') list = [...list].sort((a, b) => a.author.localeCompare(b.author));
     return list;
-  }, [filter, query]);
+  }, [filter, query, genreSel]);
 
   const months = [...new Set(stories.map((s) => s.month))];
+  const genreGroups = [...new Set(stories.map((s) => s.genre))];
+  const grouped = filter === 'Genre';
+
+  const onFilter = (f) => {
+    setFilter(f);
+    if (f === 'List') setView('list');
+    else setView('grid');
+  };
+
+  const renderCover = (s) => (
+    <TouchableOpacity key={s.id} style={styles.cover} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
+      <View style={[styles.coverArt, { backgroundColor: s.color }]}><Text style={styles.coverIcon}>📖</Text></View>
+      <Text style={styles.coverTitle} numberOfLines={2}>{s.title}</Text>
+      <Text style={styles.coverMeta}>★ {s.rating}</Text>
+    </TouchableOpacity>
+  );
+
+  const renderListRow = (s) => (
+    <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
+      <Text style={styles.listTitle}>{s.title}</Text>
+      <Text style={styles.listMeta}>{s.author} · ★ {s.rating} · {s.chapters} chapters · {s.month}</Text>
+    </GlassCard>
+  );
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Library</Text>
-      <Text style={styles.sub}>27 stories · 6 stories this year</Text>
-      <TextInput style={styles.search} placeholder="Search your library…" placeholderTextColor={COLORS.textMuted} value={query} onChangeText={setQuery} />
+    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
+      <Text style={styles.title}>{t('libTitle')}</Text>
+      <Text style={styles.sub}>{t('libSub')} · {stories.length} shown</Text>
+      <TextInput style={styles.search} placeholder={t('libSearch')} placeholderTextColor={COLORS.textMuted} value={query} onChangeText={setQuery} />
       <View style={styles.filters}>
         {FILTERS.map((f) => (
-          <TouchableOpacity key={f} style={[styles.chip, filter === f && styles.chipActive]} onPress={() => setFilter(f)}>
+          <TouchableOpacity key={f} style={[styles.chip, filter === f && styles.chipActive]} onPress={() => onFilter(f)}>
             <Text style={styles.chipText}>{f}</Text>
           </TouchableOpacity>
         ))}
       </View>
+      {grouped ? (
+        <View style={styles.filters}>
+          {genres.map((g) => (
+            <TouchableOpacity key={g} style={[styles.chip, genreSel === g && styles.chipActive]} onPress={() => setGenreSel(g)}>
+              <Text style={styles.chipText}>{g}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.viewRow}>
-        <TouchableOpacity onPress={() => setView('grid')}><Text style={view === 'grid' ? styles.viewActive : styles.view}>Grid</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setView('list')}><Text style={view === 'list' ? styles.viewActive : styles.view}>List</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setView('grid')}><Text style={view === 'grid' ? styles.viewActive : styles.view}>{t('libGrid')}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setView('list')}><Text style={view === 'list' ? styles.viewActive : styles.view}>{t('libList')}</Text></TouchableOpacity>
       </View>
 
-      {view === 'grid' ? (
+      {view === 'list' ? (
+        stories.map(renderListRow)
+      ) : grouped ? (
+        genreGroups.map((g) => (
+          <View key={g}>
+            <Text style={styles.month}>{g} · {stories.filter((s) => s.genre === g).length} stories</Text>
+            <View style={styles.grid}>{stories.filter((s) => s.genre === g).map(renderCover)}</View>
+          </View>
+        ))
+      ) : filter === 'By Month' ? (
         months.map((m) => (
           <View key={m}>
             <Text style={styles.month}>{m} · {stories.filter((s) => s.month === m).length} stories</Text>
-            <View style={styles.grid}>
-              {stories.filter((s) => s.month === m).map((s) => (
-                <TouchableOpacity key={s.id} style={styles.cover} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-                  <View style={[styles.coverArt, { backgroundColor: s.color }]}><Text style={styles.coverIcon}>📖</Text></View>
-                  <Text style={styles.coverTitle} numberOfLines={2}>{s.title}</Text>
-                  <Text style={styles.coverMeta}>★ {s.rating}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <View style={styles.grid}>{stories.filter((s) => s.month === m).map(renderCover)}</View>
           </View>
         ))
       ) : (
-        stories.map((s) => (
-          <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-            <Text style={styles.listTitle}>{s.title}</Text>
-            <Text style={styles.listMeta}>{s.author} · ★ {s.rating} · {s.chapters} chapters · {s.month}</Text>
-          </GlassCard>
-        ))
+        <View style={styles.grid}>{stories.map(renderCover)}</View>
       )}
     </ScrollView>
   );

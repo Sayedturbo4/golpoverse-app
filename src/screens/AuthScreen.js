@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Switch, KeyboardAvoidingView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { checkUsernameAvailable } from '../data/users';
 import { COLORS } from '../utils/theme';
@@ -7,9 +8,12 @@ import { GlassCard, GlassButton } from '../components/Glass';
 
 // Login first; Sign up is the second tab.
 // Sign up: name, unique username with AUTO availability check (no Check
-// button), email/phone, password. 2FA: if on, login asks for the 6-digit code.
+// button), email/phone, password. Real accounts use Firebase Auth
+// (Email/Password); the demo account button logs in locally for UI testing.
+// 2FA: if on, login asks for the 6-digit code.
 export default function AuthScreen() {
-  const { login, signUp, verify2FA, pending2FA } = useApp();
+  const { login, signUp, loginWithDemo, verify2FA, pending2FA, t } = useApp();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState('login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -17,6 +21,7 @@ export default function AuthScreen() {
   const [rememberMe, setRememberMe] = useState(true);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -25,95 +30,115 @@ export default function AuthScreen() {
   const usernameCheck = tab === 'signup' ? checkUsernameAvailable(username) : { state: 'empty' };
 
   const onUsernameChange = (v) => {
-    setUsername(v);
-    const c = checkUsernameAvailable(v);
+    const lower = v.toLowerCase();
+    setUsername(lower);
+    const c = checkUsernameAvailable(lower);
     setSugg(c.state === 'taken' ? c.suggestions || [] : []);
   };
 
-  const doLogin = () => {
+  const doLogin = async () => {
     if (!identifier.trim() || !password) { setError('Enter your username, phone or email and password.'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
     setError('');
-    const r = login({ identifier, password, rememberMe });
-    if (r && r.needs2FA) setError('');
+    setBusy(true);
+    const r = await login({ identifier, password, rememberMe });
+    setBusy(false);
+    if (r && !r.ok && !r.needs2FA) setError(r.message || 'Something went wrong — try again.');
   };
 
-  const doVerify2FA = () => {
-    const r = verify2FA(code);
+  const doVerify2FA = async () => {
+    setBusy(true);
+    const r = await verify2FA(code);
+    setBusy(false);
     if (!r.ok) setError(r.message);
   };
 
-  const doSignUp = () => {
+  const doSignUp = async () => {
     if (!name.trim() || !email.trim() || !password) { setError('Fill in name, email and password.'); return; }
-    const r = signUp({ name, username, email, password });
+    setError('');
+    setBusy(true);
+    const r = await signUp({ name, username, email, password });
+    setBusy(false);
     if (!r.ok) setError(r.message);
+  };
+
+  const doDemoLogin = () => {
+    setError('');
+    loginWithDemo();
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-      <View style={styles.logoBox}><Text style={styles.logoIcon}>📖</Text></View>
-      <Text style={styles.title}>Golpoverse</Text>
-      <Text style={styles.tagline}>গল্পের জগৎ, এক জায়গায়</Text>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={styles.wrap}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 10 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.logoBox}><Text style={styles.logoIcon}>📖</Text></View>
+        <Text style={styles.title}>Golpoverse</Text>
+        <Text style={styles.tagline}>গল্পের জগৎ, এক জায়গায়</Text>
 
-      <GlassCard style={styles.card}>
-        <View style={styles.tabs}>
-          <TouchableOpacity style={[styles.tab, tab === 'login' && styles.tabActive]} onPress={() => setTab('login')}>
-            <Text style={styles.tabText}>Log in</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.tab, tab === 'signup' && styles.tabActive]} onPress={() => setTab('signup')}>
-            <Text style={styles.tabText}>Sign up</Text>
-          </TouchableOpacity>
-        </View>
+        <GlassCard style={styles.card}>
+          <View style={styles.tabs}>
+            <TouchableOpacity style={[styles.tab, tab === 'login' && styles.tabActive]} onPress={() => setTab('login')}>
+              <Text style={styles.tabText}>{t('authLogin')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.tab, tab === 'signup' && styles.tabActive]} onPress={() => setTab('signup')}>
+              <Text style={styles.tabText}>{t('authSignup')}</Text>
+            </TouchableOpacity>
+          </View>
 
-        {pending2FA ? (
-          <View>
-            <Text style={styles.heading}>Two-factor authentication</Text>
-            <Text style={styles.sub}>Enter the 6-digit code from your authenticator app.</Text>
-            <TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor={COLORS.textMuted} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
-            <GlassButton title="Verify & log in" onPress={doVerify2FA} gold />
-          </View>
-        ) : tab === 'login' ? (
-          <View>
-            <Text style={styles.heading}>Welcome back</Text>
-            <Text style={styles.sub}>Log in with your username, phone or email to keep reading.</Text>
-            <Text style={styles.label}>Username, phone or email</Text>
-            <TextInput style={styles.input} placeholder="e.g. golpo.reader" placeholderTextColor={COLORS.textMuted} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" />
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.passRow}>
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="Your password" placeholderTextColor={COLORS.textMuted} value={password} onChangeText={setPassword} secureTextEntry={!showPass} />
-              <TouchableOpacity onPress={() => setShowPass(!showPass)}><Text style={styles.show}>{showPass ? 'Hide' : 'Show'}</Text></TouchableOpacity>
+          {pending2FA ? (
+            <View>
+              <Text style={styles.heading}>{t('auth2fa')}</Text>
+              <Text style={styles.sub}>{t('auth2faSub')}</Text>
+              <TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor={COLORS.textMuted} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+              <GlassButton title={busy ? t('authWait') : t('authVerify')} onPress={doVerify2FA} gold />
             </View>
-            <View style={styles.row}>
-              <View style={styles.row}><Text style={styles.small}>Remember me</Text><Switch value={rememberMe} onValueChange={setRememberMe} /></View>
-              <TouchableOpacity><Text style={styles.link}>Forgot password?</Text></TouchableOpacity>
+          ) : tab === 'login' ? (
+            <View>
+              <Text style={styles.heading}>{t('authWelcome')}</Text>
+              <Text style={styles.sub}>{t('authWelcomeSub')}</Text>
+              <Text style={styles.label}>{t('authIdentifier')}</Text>
+              <TextInput style={styles.input} placeholder="e.g. golpo.reader" placeholderTextColor={COLORS.textMuted} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" />
+              <Text style={styles.label}>{t('authPassword')}</Text>
+              <View style={styles.passRow}>
+                <TextInput style={[styles.input, { flex: 1 }]} placeholder="Your password" placeholderTextColor={COLORS.textMuted} value={password} onChangeText={setPassword} secureTextEntry={!showPass} />
+                <TouchableOpacity onPress={() => setShowPass(!showPass)}><Text style={styles.show}>{showPass ? 'Hide' : 'Show'}</Text></TouchableOpacity>
+              </View>
+              <View style={styles.row}>
+                <View style={styles.row}><Text style={styles.small}>{t('authRemember')}</Text><Switch value={rememberMe} onValueChange={setRememberMe} /></View>
+                <TouchableOpacity><Text style={styles.link}>{t('authForgot')}</Text></TouchableOpacity>
+              </View>
+              <GlassButton title={busy ? t('authWait') : t('authLogin')} onPress={doLogin} gold />
+              <GlassButton title={t('authDemo')} onPress={doDemoLogin} style={{ marginTop: 10 }} />
             </View>
-            <GlassButton title="Log in" onPress={doLogin} gold />
-          </View>
-        ) : (
-          <View>
-            <Text style={styles.heading}>Create your account</Text>
-            <Text style={styles.sub}>One username for everything — like Facebook & Instagram.</Text>
-            <Text style={styles.label}>Your name</Text>
-            <TextInput style={styles.input} placeholder="Your name" placeholderTextColor={COLORS.textMuted} value={name} onChangeText={setName} />
-            <Text style={styles.label}>Username (unique)</Text>
-            <TextInput style={styles.input} placeholder="e.g. riya.reads" placeholderTextColor={COLORS.textMuted} value={username} onChangeText={onUsernameChange} autoCapitalize="none" />
-            {usernameCheck.state === 'available' ? <Text style={[styles.check, { color: COLORS.success }]}>✓ This username is available.</Text> : null}
-            {usernameCheck.state === 'taken' ? <Text style={[styles.check, { color: COLORS.danger }]}>✕ {usernameCheck.message}</Text> : null}
-            {usernameCheck.state === 'invalid' ? <Text style={[styles.check, { color: COLORS.danger }]}>{usernameCheck.message}</Text> : null}
-            {sugg.map((s) => (
-              <TouchableOpacity key={s} onPress={() => onUsernameChange(s)}><Text style={styles.sugg}>Try @{s}</Text></TouchableOpacity>
-            ))}
-            <Text style={styles.label}>Email or phone</Text>
-            <TextInput style={styles.input} placeholder="Email or phone" placeholderTextColor={COLORS.textMuted} value={email} onChangeText={setEmail} autoCapitalize="none" />
-            <Text style={styles.label}>Password</Text>
-            <TextInput style={styles.input} placeholder="At least 6 characters" placeholderTextColor={COLORS.textMuted} value={password} onChangeText={setPassword} secureTextEntry={!showPass} />
-            <GlassButton title="Create account" onPress={doSignUp} gold />
-          </View>
-        )}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </GlassCard>
-      <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
-    </ScrollView>
+          ) : (
+            <View>
+              <Text style={styles.heading}>{t('authCreate')}</Text>
+              <Text style={styles.sub}>{t('authCreateSub')}</Text>
+              <Text style={styles.label}>{t('authName')}</Text>
+              <TextInput style={styles.input} placeholder="Your name" placeholderTextColor={COLORS.textMuted} value={name} onChangeText={setName} />
+              <Text style={styles.label}>{t('authUsername')}</Text>
+              <TextInput style={styles.input} placeholder="e.g. riya.reads" placeholderTextColor={COLORS.textMuted} value={username} onChangeText={onUsernameChange} autoCapitalize="none" />
+              {usernameCheck.state === 'available' ? <Text style={[styles.check, { color: COLORS.success }]}>✓ This username is available.</Text> : null}
+              {usernameCheck.state === 'taken' ? <Text style={[styles.check, { color: COLORS.danger }]}>✕ {usernameCheck.message}</Text> : null}
+              {usernameCheck.state === 'invalid' ? <Text style={[styles.check, { color: COLORS.danger }]}>{usernameCheck.message}</Text> : null}
+              {sugg.map((s) => (
+                <TouchableOpacity key={s} onPress={() => onUsernameChange(s)}><Text style={styles.sugg}>Try @{s}</Text></TouchableOpacity>
+              ))}
+              <Text style={styles.label}>{t('authEmail')}</Text>
+              <TextInput style={styles.input} placeholder="Email or phone" placeholderTextColor={COLORS.textMuted} value={email} onChangeText={setEmail} autoCapitalize="none" />
+              <Text style={styles.label}>{t('authPassword')}</Text>
+              <TextInput style={styles.input} placeholder="At least 6 characters" placeholderTextColor={COLORS.textMuted} value={password} onChangeText={setPassword} secureTextEntry={!showPass} />
+              <GlassButton title={busy ? t('authWait') : t('authCreateBtn')} onPress={doSignUp} gold />
+            </View>
+          )}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </GlassCard>
+        <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

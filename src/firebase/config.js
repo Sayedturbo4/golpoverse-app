@@ -1,49 +1,45 @@
 // Firebase configuration — Golpoverse project (package com.golpoverse.app).
 // ---------------------------------------------------------------------------
-// DO NOT paste real API keys into chat. Setup:
-//   1. In Firebase Console (console.firebase.google.com) open project
-//      "Golpoverse", go to Project settings > Your apps > Android app
-//      (com.golpoverse.app) and download google-services.json.
-//   2. Put google-services.json in the project root (next to app.json).
-//      Expo / EAS picks it up automatically for Android builds.
-//   3. Fill the values below from that same settings page, OR leave the
-//      placeholders and use google-services.json only — the JS SDK below
-//      is used for Firestore/Auth in development; the native config file
-//      is what the real Android build uses.
-// Auth: Email/Password is enabled in the console.
-// Firestore collections: users, stories, chapters, purchases, gifts,
-// notifications. Storage is NOT enabled (Blaze billing required) —
-// covers use in-app colours and profile photos are stored small in
-// Firestore until Storage is enabled later.
-import { initializeApp, getApps } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+// Values below come from google-services.json (project root) — the same file
+// the Android build uses. DO NOT paste these values into chat.
+// Auth: Email/Password is enabled in the console, so real accounts can sign
+// up and log in. Firestore collections: users, usernames, stories, chapters,
+// purchases, gifts, notifications.
+// NOTE: Firestore is in production mode (deny-all by default). Email login /
+// signup works without any rule change. Cross-device USERNAME login needs
+// the rules for the 'usernames' collection (see README in the repo root).
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeAuth, getAuth, getReactNativePersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const FIREBASE_CONFIG = {
-  apiKey: 'REPLACE-WITH-YOUR-API-KEY',
-  authDomain: 'golpoverse.firebaseapp.com',
-  projectId: 'golpoverse',
-  storageBucket: 'golpoverse.appspot.com',
-  messagingSenderId: 'REPLACE-WITH-YOUR-SENDER-ID',
-  appId: 'REPLACE-WITH-YOUR-APP-ID',
+  apiKey: 'AIzaSyBhRzdq6r32_Pvy4IdKaLtWQRh-SMnwB8g',
+  authDomain: 'golpoverse-b5e7f.firebaseapp.com',
+  projectId: 'golpoverse-b5e7f',
+  storageBucket: 'golpoverse-b5e7f.firebasestorage.app',
+  messagingSenderId: '221087243337',
+  appId: '1:221087243337:android:98f260c06bdd385aa47398',
 };
 
-export const FIREBASE_CONFIGURED =
-  FIREBASE_CONFIG.apiKey !== 'REPLACE-WITH-YOUR-API-KEY';
+export const FIREBASE_CONFIGURED = true;
 
 let app = null;
 let auth = null;
 let db = null;
 
-if (FIREBASE_CONFIGURED) {
-  app = getApps().length ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
+app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
+try {
+  auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
+} catch (e) {
   auth = getAuth(app);
-  db = getFirestore(app);
 }
+db = getFirestore(app);
 
 export { app, auth, db };
 export const COLLECTIONS = {
   users: 'users',
+  usernames: 'usernames',
   stories: 'stories',
   chapters: 'chapters',
   purchases: 'purchases',

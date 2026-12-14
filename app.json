@@ -7,7 +7,7 @@
       },
       "package": "com.golpoverse.app",
       "permissions": [],
-      "versionCode": 3
+      "versionCode": 4
     },
     "extra": {
       "eas": {

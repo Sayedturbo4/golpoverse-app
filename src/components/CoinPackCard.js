@@ -19,7 +19,12 @@ export function CoinPackCard({ pack, giftMode, onBuy }) {
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
+    // Fixed width basis: flex:1 inside a flexWrap:'wrap' row collapses
+    // every card to min-content width (narrow vertical strips). Two cards
+    // per row: 47% + 47% + margins = 100%.
+    width: '47%',
+    flexGrow: 0,
+    flexShrink: 0,
     backgroundColor: COLORS.glass,
     borderWidth: 1,
     borderColor: COLORS.rim,

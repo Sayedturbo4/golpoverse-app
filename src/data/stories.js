@@ -140,7 +140,7 @@ export const LIBRARY_STORIES = [
     unlockDays: 7,
     priceUsd: 2.99,
     featured: false,
-    month: i < 11 ? 'December 2026' : 'November 2026',
+    month: i < 3 ? 'December 2026' : i < 7 ? 'November 2026' : i < 14 ? 'October 2026' : 'September 2026',
     synopsis: '',
     color: ['#375534', '#5B4A8A', '#2E6B5E', '#8A5A3A', '#4A5A9A'][i % 5],
     sample: true,

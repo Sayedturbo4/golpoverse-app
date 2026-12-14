@@ -25,17 +25,20 @@ export function searchUsers(query) {
 }
 
 export function checkUsernameAvailable(username) {
-  const u = username.trim().toLowerCase();
+  // Strict: the RAW value must match — do NOT lowercase before the test,
+  // otherwise "SayedHasan" would wrongly pass as available.
+  const u = username.trim();
   if (!u) return { state: 'empty' };
   if (!/^[a-z0-9._]{3,20}$/.test(u)) {
-    return { state: 'invalid', message: 'Use 3–20 letters, numbers, dot or underscore.' };
+    return { state: 'invalid', message: 'Use 3–20 lowercase letters, numbers, dot or underscore.' };
   }
-  if (TAKEN_USERNAMES.includes(u)) {
-    const base = u.replace(/\./g, '');
+  const key = u.toLowerCase();
+  if (TAKEN_USERNAMES.includes(key)) {
+    const base = key.replace(/\./g, '');
     return {
       state: 'taken',
       message: 'This username is already taken.',
-      suggestions: [`${u}123`, `${u}.bd`, `${base}.reads`],
+      suggestions: [`${key}123`, `${key}.bd`, `${base}.reads`],
     };
   }
   return { state: 'available', message: 'This username is available.' };

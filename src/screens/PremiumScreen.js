@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Modal, Switch } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { COIN_PACKS } from '../data/coinPacks';
 import { DEMO_STORIES } from '../data/stories';
@@ -15,7 +16,8 @@ import { buyCoins } from '../utils/billing';
 // to own account. No Check button. "No user found — check the spelling."
 // Demo mode shows a realistic Google Play sheet; real billing is wired later.
 export default function PremiumScreen({ navigation }) {
-  const { user, addCoins } = useApp();
+  const { user, addCoins, t } = useApp();
+  const insets = useSafeAreaInsets();
   const [giftOn, setGiftOn] = useState(false);
   const [giftQuery, setGiftQuery] = useState('');
   const [giftTo, setGiftTo] = useState(null);
@@ -39,25 +41,26 @@ export default function PremiumScreen({ navigation }) {
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Premium</Text>
-      <Text style={styles.sub}>Coins & Premium — no subscription.</Text>
+    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
+      <Text style={styles.title}>{t('premTitle')}</Text>
+      <Text style={styles.sub}>{t('premSub')}</Text>
 
       <GlassCard>
-        <Text style={styles.walletLabel}>Your wallet</Text>
-        <Text style={styles.balance}>◉ {user?.coins ?? 250} Coins</Text>
-        <Text style={styles.meta}>Coins unlock books for a limited time. Dollars buy books forever.</Text>
+        <Text style={styles.walletLabel}>{t('premWallet')}</Text>
+        <Text style={styles.balance}>◉ {user?.coins ?? 250} {t('premCoins')}</Text>
+        <Text style={styles.meta}>{t('premCoinNote')}</Text>
+        <Text style={styles.meta}>{t('premCoinRate')}</Text>
       </GlassCard>
 
       <View style={styles.giftRow}>
-        <View><Text style={styles.giftTitle}>Send as Gift</Text><Text style={styles.meta}>Gift coins to a friend by username.</Text></View>
+        <View><Text style={styles.giftTitle}>{t('premGift')}</Text><Text style={styles.meta}>{t('premGiftSub')}</Text></View>
         <Switch value={giftOn} onValueChange={(v) => { setGiftOn(v); setGiftTo(null); setGiftQuery(''); }} />
       </View>
 
       {giftOn ? (
         <GlassCard>
-          <Text style={styles.giftTitle}>Gift coins to a friend</Text>
-          <Text style={styles.meta}>Type their exact username. You will see their profile before anything is sent.</Text>
+          <Text style={styles.giftTitle}>{t('premGiftTitle')}</Text>
+          <Text style={styles.meta}>{t('premGiftHint')}</Text>
           <TextInput style={styles.input} placeholder="e.g. riya.reads" placeholderTextColor={COLORS.textMuted} value={giftQuery} onChangeText={(v) => { setGiftQuery(v); setGiftTo(null); }} autoCapitalize="none" />
           {giftResults.map((u) => (
             <TouchableOpacity key={u.username} style={styles.userRow} onPress={() => setGiftTo(u)}>
@@ -71,7 +74,7 @@ export default function PremiumScreen({ navigation }) {
         </GlassCard>
       ) : null}
 
-      <Text style={styles.section}>Coin packs · 17 packs</Text>
+      <Text style={styles.section}>{t('premPacks')}</Text>
       <View style={styles.grid}>
         {COIN_PACKS.map((p) => (
           <CoinPackCard key={p.coins} pack={p} giftMode={giftOn} onBuy={() => setSheet(p)} />
@@ -79,14 +82,15 @@ export default function PremiumScreen({ navigation }) {
       </View>
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
 
-      <Text style={styles.section}>Premium Books</Text>
+      <Text style={styles.section}>{t('premBooks')}</Text>
       {DEMO_STORIES.slice(0, 3).map((s) => (
         <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
           <Text style={styles.bookTitle}>{s.title}</Text>
           <Text style={styles.meta}>{s.author} · ★ {s.rating} · {s.unlockCoins} Coins · {s.unlockDays} days · ${s.priceUsd} forever</Text>
+          <GlassButton title={t('premUnlock')} gold style={{ marginTop: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })} />
         </GlassCard>
       ))}
-      <Text style={styles.meta}>Benefits: Unlock premium stories · No ads while reading · Download for offline reading.</Text>
+      <Text style={styles.meta}>{t('premBenefits')}</Text>
 
       <Modal visible={!!sheet} animationType="slide" transparent>
         <View style={styles.sheetWrap}>

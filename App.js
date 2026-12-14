@@ -3,8 +3,10 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { COLORS } from './src/utils/theme';
 import AuthScreen from './src/screens/AuthScreen';
@@ -19,32 +21,47 @@ import SettingsScreen from './src/screens/SettingsScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-// Bottom nav: Home / Library / Premium only. Sliding pill indicator —
-// translucent sage-green glass that slides (with a stretch) between tabs.
-// Directional slide transitions are handled by the stack's slide animation.
-function TabIcon({ label, icon, focused }) {
+// Bottom nav: Home / Library / Premium only.
+// NOTE: do NOT use the built-in tabBarIcon slot for icon+label —
+// bottom-tabs renders icons inside a fixed 31x28 box (TabBarIcon.js),
+// which made the whole bar render empty on the phone. This custom tabBar
+// renders the three buttons directly, so icons + labels always show.
+const TABS = [
+  { name: 'Home', icon: '🏠', labelKey: 'tabHome' },
+  { name: 'Library', icon: '📖', labelKey: 'tabLibrary' },
+  { name: 'Premium', icon: '👑', labelKey: 'tabPremium' },
+];
+
+function MainTabBar({ state, navigation }) {
+  const { t } = useApp();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabPill, focused && styles.tabPillActive]}>
-      <Text style={styles.tabIcon}>{icon}</Text>
-      <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{label}</Text>
+    <View style={[styles.tabBar, { bottom: Math.max(16, insets.bottom + 8) }]}>
+      {state.routes.map((route, index) => {
+        const focused = state.index === index;
+        const tab = TABS.find((tb) => tb.name === route.name) || TABS[0];
+        return (
+          <TouchableOpacity
+            key={route.key}
+            style={[styles.tabPill, focused && styles.tabPillActive]}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate(route.name)}
+          >
+            <Text style={styles.tabIcon}>{tab.icon}</Text>
+            <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{t(tab.labelKey)}</Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
 
 function MainTabs() {
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarShowLabel: false,
-        tabBarActiveTintColor: COLORS.text,
-        tabBarInactiveTintColor: COLORS.textMuted,
-      }}
-    >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarIcon: ({ focused }) => <TabIcon label="Home" icon="⌂" focused={focused} /> }} />
-      <Tab.Screen name="Library" component={LibraryScreen} options={{ tabBarIcon: ({ focused }) => <TabIcon label="Library" icon="📖" focused={focused} /> }} />
-      <Tab.Screen name="Premium" component={PremiumScreen} options={{ tabBarIcon: ({ focused }) => <TabIcon label="Premium" icon="♛" focused={focused} /> }} />
+    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <MainTabBar {...props} />}>
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Library" component={LibraryScreen} />
+      <Tab.Screen name="Premium" component={PremiumScreen} />
     </Tab.Navigator>
   );
 }
@@ -72,11 +89,14 @@ function Root() {
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AppProvider>
-        <NavigationContainer>
-          <Root />
-        </NavigationContainer>
-      </AppProvider>
+      <SafeAreaProvider>
+        <AppProvider>
+          <StatusBar style="light" />
+          <NavigationContainer>
+            <Root />
+          </NavigationContainer>
+        </AppProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
@@ -87,18 +107,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 18,
     height: 68,
     borderRadius: 999,
     backgroundColor: 'rgba(15,42,29,0.85)',
     borderWidth: 1,
     borderColor: COLORS.rim,
     paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
     elevation: 8,
   },
-  tabPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6, borderRadius: 999 },
+  tabPill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 999 },
   tabPillActive: { backgroundColor: COLORS.pillActive },
   tabIcon: { fontSize: 20, color: COLORS.text },
-  tabLabel: { fontSize: 11, color: COLORS.textMuted, fontWeight: '700' },
+  tabLabel: { fontSize: 11, color: COLORS.textMuted, fontWeight: '700', marginTop: 1 },
   tabLabelActive: { color: COLORS.text },
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Image, Switch, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../context/AppContext';
 import { checkUsernameAvailable } from '../data/users';
@@ -9,7 +10,8 @@ import { GlassCard } from '../components/Glass';
 // Profile: photo upload, edit name + username (auto-check), stats,
 // My Library, Downloads (offline), toggles, Settings, Log out, Developer.
 export default function ProfileScreen({ navigation }) {
-  const { user, updateProfile, logout, settings, updateSettings, library, chaptersRead, unlocks } = useApp();
+  const { user, updateProfile, logout, settings, updateSettings, library, chaptersRead, unlocks, t } = useApp();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState(user?.name || '');
   const [username, setUsername] = useState(user?.username || '');
   const [msg, setMsg] = useState('');
@@ -43,8 +45,8 @@ export default function ProfileScreen({ navigation }) {
   );
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Profile</Text>
+    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
+      <Text style={styles.title}>{t('profTitle')}</Text>
       <GlassCard style={{ alignItems: 'center' }}>
         <TouchableOpacity onPress={pickPhoto} style={styles.avatarWrap}>
           {user?.photo ? <Image source={{ uri: user.photo }} style={styles.avatarImg} /> : <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>}
@@ -62,26 +64,26 @@ export default function ProfileScreen({ navigation }) {
       </View>
 
       <GlassCard>
-        <Text style={styles.cardTitle}>Edit profile</Text>
-        <Text style={styles.meta}>Upload a photo and set your name and username. The username is checked automatically as you type.</Text>
-        <Text style={styles.label}>Your name</Text>
+        <Text style={styles.cardTitle}>{t('profEdit')}</Text>
+        <Text style={styles.meta}>{t('profEditHint')}</Text>
+        <Text style={styles.label}>{t('profName')}</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholderTextColor={COLORS.textMuted} />
-        <Text style={styles.label}>Username (unique)</Text>
-        <TextInput style={styles.input} value={username} onChangeText={setUsername} autoCapitalize="none" placeholderTextColor={COLORS.textMuted} />
+        <Text style={styles.label}>{t('profUsername')}</Text>
+        <TextInput style={styles.input} value={username} onChangeText={(v) => setUsername(v.toLowerCase())} autoCapitalize="none" placeholderTextColor={COLORS.textMuted} />
         {check.state === 'available' && username.toLowerCase() !== user?.username ? <Text style={[styles.check, { color: COLORS.success }]}>✓ This username is available.</Text> : null}
         {check.state === 'taken' && username.toLowerCase() !== user?.username ? <Text style={[styles.check, { color: COLORS.danger }]}>✕ {check.message}</Text> : null}
-        <TouchableOpacity style={styles.save} onPress={saveProfile}><Text style={styles.saveText}>Save profile</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.save} onPress={saveProfile}><Text style={styles.saveText}>{t('profSave')}</Text></TouchableOpacity>
         {msg ? <Text style={styles.msg}>{msg}</Text> : null}
       </GlassCard>
 
       <GlassCard style={{ marginTop: 14 }}>
-        {row('📖', 'My Library', `${library.length} stories`, () => navigation.navigate('Library'))}
-        {row('⬇', 'Downloads', 'Offline reading', null)}
-        <View style={styles.row}><Text style={styles.rowIcon}>🔔</Text><Text style={styles.rowLabel}>Notifications</Text><Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} /></View>
-        <View style={styles.row}><Text style={styles.rowIcon}>📶</Text><Text style={styles.rowLabel}>Download on Wi-Fi only</Text><Switch value={settings.wifiOnly} onValueChange={(v) => updateSettings({ wifiOnly: v })} /></View>
-        {row('⚙', 'Settings', 'Account · Security', () => navigation.navigate('Settings'))}
-        {row('↩', 'Log out', 'Sign out of Golpoverse', () => Alert.alert('Log out?', 'You will need to log in again to keep reading.', [{ text: 'Cancel' }, { text: 'Log out', onPress: logout }]))}
-        {row('‹›', 'Developer', 'Admin panel', () => Alert.alert('Developer', 'Admin Panel is a separate website (Firebase free hosting, e.g. admin.golpoverse.com). It opens in your browser.'))}
+        {row('📖', t('profLibrary'), `${library.length} stories`, () => navigation.navigate('Library'))}
+        {row('⬇', t('profDownloads'), t('profOffline'), null)}
+        <View style={styles.row}><Text style={styles.rowIcon}>🔔</Text><Text style={styles.rowLabel}>{t('profNotif')}</Text><Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} /></View>
+        <View style={styles.row}><Text style={styles.rowIcon}>📶</Text><Text style={styles.rowLabel}>{t('profWifi')}</Text><Switch value={settings.wifiOnly} onValueChange={(v) => updateSettings({ wifiOnly: v })} /></View>
+        {row('⚙', t('profSettings'), t('profAccount'), () => navigation.navigate('Settings'))}
+        {row('↩', t('profLogout'), t('profLogoutSub'), () => Alert.alert('Log out?', 'You will need to log in again to keep reading.', [{ text: 'Cancel' }, { text: 'Log out', onPress: logout }]))}
+        {row('‹›', t('profDev'), t('profAdmin'), () => Alert.alert('Developer', 'Admin Panel is a separate website (Firebase free hosting, e.g. admin.golpoverse.com). It opens in your browser.'))}
       </GlassCard>
       <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
     </ScrollView>

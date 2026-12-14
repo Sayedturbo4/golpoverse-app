@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { FONT_SIZES, READER_THEMES, COLORS } from '../utils/theme';
 import { GlassButton } from '../components/Glass';
 import { chapterText } from '../data/stories';
+import { isUnlocked } from '../utils/format';
 
 // Reader: Light / Dark / Old Book themes REALLY change the page, font size
 // really changes, choices persist (AsyncStorage via AppContext) and stay
 // in sync with Settings (same settings object).
 export default function ReaderScreen({ route, navigation }) {
   const { story, chapter = 1 } = route.params;
-  const { settings, updateSettings, setChaptersRead } = useApp();
+  const { settings, updateSettings, setChaptersRead, unlocks } = useApp();
+  const insets = useSafeAreaInsets();
   const [ch, setCh] = useState(chapter);
   const [sheet, setSheet] = useState(false);
   const [night, setNight] = useState(false);
@@ -19,13 +22,19 @@ export default function ReaderScreen({ route, navigation }) {
 
   const go = (n) => {
     if (n < 1 || n > story.chapters) return;
+    // Chapter 1 is free; later chapters need an unlock — the Next button
+    // must not walk past the lock.
+    if (n > 1 && !isUnlocked(unlocks, story.id)) {
+      Alert.alert('Locked', 'Chapter 1 is free. Unlock this book with Coins (7 days) or buy it forever ($2.99).');
+      return;
+    }
     setCh(n);
     setChaptersRead((c) => c + 1);
   };
 
   return (
     <View style={[styles.wrap, { backgroundColor: theme.bg }]}>
-      <View style={styles.top}>
+      <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}><Text style={[styles.topText, { color: theme.text }]}>‹ Back</Text></TouchableOpacity>
         <Text style={[styles.topTitle, { color: theme.text }]} numberOfLines={1}>{story.title}</Text>
         <TouchableOpacity onPress={() => setSheet(true)}><Text style={[styles.topText, { color: theme.text }]}>☀ Settings</Text></TouchableOpacity>
@@ -76,7 +85,7 @@ export default function ReaderScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingTop: 50, gap: 10 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 10 },
   topText: { fontWeight: '800', fontSize: 15 },
   topTitle: { fontWeight: '800', fontSize: 15, flex: 1, textAlign: 'center' },
   progress: { height: 3, backgroundColor: 'rgba(128,128,128,0.3)' },

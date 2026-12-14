@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
-import { DEMO_STORIES } from '../data/stories';
+import { DEMO_STORIES, LIBRARY_STORIES } from '../data/stories';
 import { COLORS } from '../utils/theme';
 import { GlassCard, GlassButton, SectionTitle } from '../components/Glass';
 
 // Home: logo + wallet pill + avatar, Settings/Log out links, search pill
 // that morphs into a glass sheet with trending + live results.
+// Demo sections: Browse by mood, Trending now (ranked 1–5), New this
+// month (6 covers), Golpoverse Premium banner.
+const MOODS = ['Romance', 'Mystery', 'Thriller', 'Fantasy', 'Horror', 'Drama'];
+
 export default function HomeScreen({ navigation }) {
-  const { user, logout, setChaptersRead } = useApp();
+  const { user, logout, t } = useApp();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const trending = ['City of Fog', 'Moonlight', 'Mystery', 'Romance'];
@@ -16,9 +22,11 @@ export default function HomeScreen({ navigation }) {
     ? DEMO_STORIES.filter((s) => (s.title + s.author + s.genre).toLowerCase().includes(query.toLowerCase()))
     : [];
   const continueStory = DEMO_STORIES[1];
+  const trendingNow = [...DEMO_STORIES].sort((a, b) => b.rating - a.rating).slice(0, 5);
+  const newThisMonth = LIBRARY_STORIES.filter((s) => s.month === 'December 2026').slice(0, 6);
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
       <View style={styles.topBar}>
         <View style={styles.logoRow}><Text style={styles.logoIcon}>📖</Text><Text style={styles.logoText}>Golpoverse</Text></View>
         <View style={styles.wallet}>
@@ -32,19 +40,19 @@ export default function HomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.hero}>Which story will{'\n'}you get lost in today?</Text>
-      <Text style={styles.sub}>27 stories waiting for you · Chapter 1 always free</Text>
+      <Text style={styles.hero}>{t('homeHero')}</Text>
+      <Text style={styles.sub}>{t('homeSub')}</Text>
       <View style={styles.links}>
-        <TouchableOpacity onPress={() => navigation.navigate('Settings')}><Text style={styles.link}>⚙ Settings</Text></TouchableOpacity>
-        <TouchableOpacity onPress={logout}><Text style={styles.link}>↩ Log out</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate('Settings')}><Text style={styles.link}>⚙ {t('homeSettings')}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={logout}><Text style={styles.link}>↩ {t('homeLogout')}</Text></TouchableOpacity>
       </View>
 
       <TouchableOpacity style={styles.searchPill} activeOpacity={0.85} onPress={() => setSheetOpen(true)}>
-        <Text style={styles.searchText}>🔍  Search stories, authors…</Text>
-        <Text style={styles.searchBtn}>Search</Text>
+        <Text style={styles.searchText}>🔍  {t('homeSearch')}</Text>
+        <Text style={styles.searchBtn}>{t('homeSearchBtn')}</Text>
       </TouchableOpacity>
 
-      <SectionTitle>Continue Reading</SectionTitle>
+      <SectionTitle>{t('homeContinue')}</SectionTitle>
       <GlassCard onPress={() => { navigation.navigate('StoryDetail', { story: continueStory }); }}>
         <Text style={styles.eyebrow}>CONTINUE READING</Text>
         <Text style={styles.storyTitle}>{continueStory.title}</Text>
@@ -52,34 +60,63 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.progress}><View style={[styles.progressFill, { width: '29%' }]} /></View>
       </GlassCard>
 
-      <SectionTitle>Featured this week</SectionTitle>
+      <SectionTitle>{t('homeFeatured')}</SectionTitle>
       <GlassCard onPress={() => navigation.navigate('StoryDetail', { story: DEMO_STORIES[0] })}>
         <Text style={styles.eyebrow}>FEATURED THIS WEEK</Text>
         <Text style={styles.storyTitle}>{DEMO_STORIES[0].title}</Text>
         <Text style={styles.meta}>{DEMO_STORIES[0].synopsis}</Text>
         <Text style={styles.meta}>★ {DEMO_STORIES[0].rating} · {DEMO_STORIES[0].reads} reads</Text>
-        <GlassButton title="Read Chapter 1 Free" gold style={{ marginTop: 12 }} onPress={() => navigation.navigate('Reader', { story: DEMO_STORIES[0], chapter: 1 })} />
+        <GlassButton title={t('homeReadFree')} gold style={{ marginTop: 12 }} onPress={() => navigation.navigate('Reader', { story: DEMO_STORIES[0], chapter: 1 })} />
       </GlassCard>
 
-      <SectionTitle>Trending</SectionTitle>
-      {DEMO_STORIES.slice(2).map((s) => (
+      <SectionTitle>{t('homeMood')}</SectionTitle>
+      <View style={styles.chips}>
+        {MOODS.map((m) => (
+          <TouchableOpacity key={m} style={styles.chip} onPress={() => navigation.navigate('Library', { genre: m })}>
+            <Text style={styles.chipText}>{m}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <SectionTitle>{t('homeTrending')}</SectionTitle>
+      {trendingNow.map((s, i) => (
         <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-          <Text style={styles.storyTitle}>{s.title}</Text>
-          <Text style={styles.meta}>{s.author} · ★ {s.rating} · {s.minutes} min · {s.unlockCoins} Coins · {s.unlockDays} days</Text>
+          <View style={styles.rankRow}>
+            <Text style={styles.rank}>{i + 1}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.storyTitle}>{s.title}</Text>
+              <Text style={styles.meta}>{s.author} · ★ {s.rating} · {s.minutes} min · {s.unlockCoins} Coins · {s.unlockDays} days</Text>
+            </View>
+          </View>
         </GlassCard>
       ))}
 
-      <SectionTitle>New this month</SectionTitle>
-      <Text style={styles.meta}>Fresh stories arrive every week. Turn on notifications in Settings.</Text>
+      <SectionTitle>{t('homeNew')}</SectionTitle>
+      <View style={styles.newGrid}>
+        {newThisMonth.map((s) => (
+          <TouchableOpacity key={s.id} style={styles.cover} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
+            <View style={[styles.coverArt, { backgroundColor: s.color }]}><Text style={styles.coverIcon}>📖</Text></View>
+            <Text style={styles.coverTitle} numberOfLines={2}>{s.title}</Text>
+            <Text style={styles.coverMeta}>★ {s.rating}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={styles.meta}>{t('homeNewNote')}</Text>
+
+      <GlassCard style={{ marginTop: 22 }}>
+        <Text style={styles.storyTitle}>{t('homePremium')}</Text>
+        <Text style={styles.meta}>{t('homePremiumSub')}</Text>
+        <GlassButton title={t('homeSeePacks')} gold style={{ marginTop: 12 }} onPress={() => navigation.navigate('Premium')} />
+      </GlassCard>
 
       {/* Search sheet — morphs open from the search pill */}
       <Modal visible={sheetOpen} animationType="slide" transparent>
         <View style={styles.sheetWrap}>
           <View style={styles.sheet}>
-            <TextInput style={styles.sheetInput} placeholder="Search stories, authors…" placeholderTextColor={COLORS.textMuted} value={query} onChangeText={setQuery} autoFocus />
+            <TextInput style={styles.sheetInput} placeholder={t('homeSearch')} placeholderTextColor={COLORS.textMuted} value={query} onChangeText={setQuery} autoFocus />
             <Text style={styles.eyebrow}>TRENDING SEARCHES</Text>
-            <View style={styles.chips}>{trending.map((t) => (
-              <TouchableOpacity key={t} style={styles.chip} onPress={() => setQuery(t)}><Text style={styles.chipText}>{t}</Text></TouchableOpacity>
+            <View style={styles.chips}>{trending.map((tr) => (
+              <TouchableOpacity key={tr} style={styles.chip} onPress={() => setQuery(tr)}><Text style={styles.chipText}>{tr}</Text></TouchableOpacity>
             ))}</View>
             {results.map((s) => (
               <TouchableOpacity key={s.id} style={styles.result} onPress={() => { setSheetOpen(false); navigation.navigate('StoryDetail', { story: s }); }}>
@@ -88,7 +125,7 @@ export default function HomeScreen({ navigation }) {
               </TouchableOpacity>
             ))}
             {query.trim().length > 1 && results.length === 0 ? <Text style={styles.meta}>No stories found for “{query}”.</Text> : null}
-            <GlassButton title="Close" onPress={() => setSheetOpen(false)} style={{ marginTop: 14 }} />
+            <GlassButton title={t('commonClose')} onPress={() => setSheetOpen(false)} style={{ marginTop: 14 }} />
           </View>
         </View>
       </Modal>
@@ -121,6 +158,14 @@ const styles = StyleSheet.create({
   meta: { color: COLORS.textMuted, marginTop: 6, lineHeight: 19 },
   progress: { height: 6, backgroundColor: COLORS.glassStrong, borderRadius: 3, marginTop: 12 },
   progressFill: { height: 6, backgroundColor: COLORS.gold, borderRadius: 3 },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  rank: { color: COLORS.gold, fontSize: 26, fontWeight: '900', width: 30, textAlign: 'center' },
+  newGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  cover: { width: '31%', marginBottom: 16 },
+  coverArt: { height: 120, borderRadius: 14, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
+  coverIcon: { fontSize: 28 },
+  coverTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
+  coverMeta: { color: COLORS.textMuted, fontSize: 12 },
   sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { backgroundColor: COLORS.bgDeep, borderWidth: 1, borderColor: COLORS.rim, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, minHeight: '55%' },
   sheetInput: { backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 16, padding: 13, color: COLORS.text, fontSize: 16, marginBottom: 14 },

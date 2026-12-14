@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { COLORS } from '../utils/theme';
 import { GlassCard, GlassButton } from '../components/Glass';
@@ -10,7 +11,8 @@ import { unlockBookWithCoins, buyBookForever } from '../utils/billing';
 // 7 days, per-book unlockCoins) or $2.99 forever.
 export default function StoryDetailScreen({ route, navigation }) {
   const { story } = route.params;
-  const { unlocks, unlockWithCoins, buyForever, addToLibrary, spendCoins } = useApp();
+  const { unlocks, unlockWithCoins, buyForever, addToLibrary, spendCoins, t } = useApp();
+  const insets = useSafeAreaInsets();
   const unlocked = isUnlocked(unlocks, story.id);
   const [msg, setMsg] = useState('');
 
@@ -32,8 +34,8 @@ export default function StoryDetailScreen({ route, navigation }) {
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-      <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.back}>‹ Back</Text></TouchableOpacity>
+    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
+      <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.back}>‹ {t('commonBack')}</Text></TouchableOpacity>
       <View style={[styles.cover, { backgroundColor: story.color }]}><Text style={styles.coverIcon}>📖</Text></View>
       <Text style={styles.title}>{story.title}</Text>
       <Text style={styles.meta}>{story.author} · ★ {story.rating} · {story.reads} readers · {story.minutes} min · {story.genre}</Text>
