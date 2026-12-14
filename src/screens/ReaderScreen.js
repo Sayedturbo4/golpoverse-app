@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { FONT_SIZES, READER_THEMES, COLORS } from '../utils/theme';
 import { GlassButton } from '../components/Glass';
+import { SettingsIcon } from '../components/Icon';
 import { chapterText } from '../data/stories';
 import { isUnlocked } from '../utils/format';
 
@@ -37,7 +38,7 @@ export default function ReaderScreen({ route, navigation }) {
       <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}><Text style={[styles.topText, { color: theme.text }]}>‹ Back</Text></TouchableOpacity>
         <Text style={[styles.topTitle, { color: theme.text }]} numberOfLines={1}>{story.title}</Text>
-        <TouchableOpacity onPress={() => setSheet(true)}><Text style={[styles.topText, { color: theme.text }]}>☀ Settings</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setSheet(true)} style={styles.topBtn}><SettingsIcon size={16} color={theme.text} /><Text style={[styles.topText, { color: theme.text }]}>Settings</Text></TouchableOpacity>
       </View>
       <View style={styles.progress}><View style={[styles.fill, { width: `${Math.round((ch / story.chapters) * 100)}%` }]} /></View>
       <ScrollView contentContainerStyle={styles.content}>
@@ -86,6 +87,7 @@ export default function ReaderScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 10 },
+  topBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   topText: { fontWeight: '800', fontSize: 15 },
   topTitle: { fontWeight: '800', fontSize: 15, flex: 1, textAlign: 'center' },
   progress: { height: 3, backgroundColor: 'rgba(128,128,128,0.3)' },

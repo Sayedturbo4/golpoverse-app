@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     alignItems: 'center',
   },
-  btnGold: { backgroundColor: 'rgba(217,179,106,0.22)', borderColor: 'rgba(217,179,106,0.55)' },
+  btnGold: { backgroundColor: 'rgba(216,185,104,0.22)', borderColor: 'rgba(216,185,104,0.55)' },
   btnText: { color: COLORS.text, fontWeight: '700', fontSize: 15 },
   btnGoldText: { color: COLORS.gold },
   section: { color: COLORS.text, fontSize: 19, fontWeight: '800', marginTop: 22, marginBottom: 10 },

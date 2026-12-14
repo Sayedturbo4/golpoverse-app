@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { LANGUAGES, COLORS } from '../utils/theme';
 import { GlassCard, GlassButton } from '../components/Glass';
+import { QrIcon } from '../components/Icon';
 
 // Settings — grouped Account / Security / Reading & notifications /
 // Language / About / Session. Email change (6-digit code), password
@@ -100,7 +101,7 @@ export default function SettingsScreen() {
         {twoFASetup && !settings.twoFactor ? (
           <View>
             <Text style={styles.meta}>Scan this QR in your authenticator app (Google Authenticator / Authy). Demo QR placeholder — setup key below also works.</Text>
-            <View style={styles.qr}><Text style={{ fontSize: 40 }}>▦</Text><Text style={styles.meta}>QR code</Text></View>
+            <View style={styles.qr}><QrIcon size={64} color="#FFFFFF" /><Text style={styles.meta}>QR code</Text></View>
             <Text style={styles.meta}>Setup key: GOLP-OVER-SE12-34</Text>
             <TextInput style={styles.input} placeholder="6-digit code from app" placeholderTextColor={COLORS.textMuted} value={twoFACode} onChangeText={setTwoFACode} keyboardType="number-pad" maxLength={6} />
             <GlassButton title="Turn on 2FA" gold onPress={enable2FA} style={{ marginTop: 10 }} />
@@ -153,7 +154,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
   title: { color: COLORS.text, fontSize: 28, fontWeight: '900' },
   group: { color: COLORS.pale, fontSize: 13, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginTop: 22, marginBottom: 8 },

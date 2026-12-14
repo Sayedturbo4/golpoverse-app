@@ -1,20 +1,22 @@
-// Crystal-clear glass design tokens — flat dark green background, NO blur,
-// NO frost, NO white fill, NO shine/glare. Glass = transparent fill +
-// thin bright rim + soft shadow only, so the background shows through.
+// Crystal-clear glass design tokens — demo final colours.
+// Background is the NightScene SVG (sky #1E4A30 -> #123620 -> #081D10) on
+// a solid #0D2B1A base; screens are transparent so it shows through.
+// Glass = transparent fill + thin bright rim + soft shadow only, NO blur,
+// NO frost, NO white fill, NO shine/glare.
 export const COLORS = {
-  bg: '#0F2A1D',
-  bgDeep: '#0B2016',
+  bg: '#0D2B1A',
+  bgDeep: '#081D10',
   green: '#375534',
   sage: '#6B9071',
   pale: '#AEC3B0',
   cream: '#E3EED4',
   text: '#FFFFFF',
-  textMuted: '#C9D8C9',
-  gold: '#D9B36A',
-  glass: 'rgba(255,255,255,0.06)',
+  textMuted: 'rgba(238,245,233,0.78)',
+  gold: '#D8B968',
+  glass: 'rgba(255,255,255,0.08)',
   glassStrong: 'rgba(255,255,255,0.10)',
-  rim: 'rgba(255,255,255,0.35)',
-  pillActive: 'rgba(174,195,176,0.28)',
+  rim: 'rgba(255,255,255,0.42)',
+  pillActive: 'rgba(188,230,172,0.40)',
   danger: '#E8A0A0',
   success: '#9ED6A5',
 };

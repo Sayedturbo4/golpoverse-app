@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { COLORS } from '../utils/theme';
 import { GlassCard, GlassButton } from '../components/Glass';
+import { BookIcon, LockIcon } from '../components/Icon';
 import { isUnlocked, daysLeftText } from '../utils/format';
 import { unlockBookWithCoins, buyBookForever } from '../utils/billing';
 
@@ -36,7 +37,12 @@ export default function StoryDetailScreen({ route, navigation }) {
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
       <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.back}>‹ {t('commonBack')}</Text></TouchableOpacity>
-      <View style={[styles.cover, { backgroundColor: story.color }]}><Text style={styles.coverIcon}>📖</Text></View>
+      <View style={[styles.cover, { backgroundColor: story.color }]}>
+        <BookIcon size={48} color="rgba(255,255,255,0.92)" />
+        {unlocked
+          ? <Text style={styles.freeBadge}>FREE</Text>
+          : <View style={styles.lockBadge}><LockIcon size={15} color="#FFFFFF" /></View>}
+      </View>
       <Text style={styles.title}>{story.title}</Text>
       <Text style={styles.meta}>{story.author} · ★ {story.rating} · {story.reads} readers · {story.minutes} min · {story.genre}</Text>
       <Text style={styles.synopsis}>{story.synopsis}</Text>
@@ -62,7 +68,9 @@ export default function StoryDetailScreen({ route, navigation }) {
       {Array.from({ length: story.chapters }, (_, i) => i + 1).map((n) => (
         <TouchableOpacity key={n} style={styles.chRow} onPress={() => readChapter(n)}>
           <Text style={styles.chText}>Chapter {n}{n === 1 ? ' · Free' : ''}</Text>
-          <Text style={styles.chLock}>{n === 1 || unlocked ? '›' : `🔒 ${story.unlockCoins} Coins`}</Text>
+          {n === 1 || unlocked
+            ? <Text style={styles.chLock}>›</Text>
+            : <View style={styles.chLockRow}><LockIcon size={13} color={COLORS.textMuted} /><Text style={styles.chLock}>{story.unlockCoins} Coins</Text></View>}
         </TouchableOpacity>
       ))}
     </ScrollView>
@@ -70,11 +78,12 @@ export default function StoryDetailScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
   back: { color: COLORS.pale, fontSize: 16, fontWeight: '700' },
   cover: { height: 190, borderRadius: 20, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  coverIcon: { fontSize: 48 },
+  freeBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(216,185,104,0.92)', color: '#0D2B1A', fontSize: 11, fontWeight: '800', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  lockBadge: { position: 'absolute', top: 12, right: 12, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   title: { color: COLORS.text, fontSize: 26, fontWeight: '900', marginTop: 14 },
   meta: { color: COLORS.textMuted, marginTop: 6, lineHeight: 20 },
   synopsis: { color: COLORS.text, marginTop: 12, lineHeight: 22 },
@@ -87,5 +96,6 @@ const styles = StyleSheet.create({
   chapterHead: { color: COLORS.text, fontSize: 19, fontWeight: '800', marginTop: 22, marginBottom: 8 },
   chRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: COLORS.rim },
   chText: { color: COLORS.text, fontWeight: '700' },
+  chLockRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   chLock: { color: COLORS.textMuted },
 });

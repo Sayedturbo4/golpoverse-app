@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { DEMO_STORIES, LIBRARY_STORIES } from '../data/stories';
 import { COLORS } from '../utils/theme';
+import { isUnlocked } from '../utils/format';
 import { GlassCard, GlassButton, SectionTitle } from '../components/Glass';
+import { BookIcon, GoldCoin, SettingsIcon, LogoutIcon, SearchIcon, LockIcon } from '../components/Icon';
 
 // Home: logo + wallet pill + avatar, Settings/Log out links, search pill
 // that morphs into a glass sheet with trending + live results.
@@ -13,7 +15,7 @@ import { GlassCard, GlassButton, SectionTitle } from '../components/Glass';
 const MOODS = ['Romance', 'Mystery', 'Thriller', 'Fantasy', 'Horror', 'Drama'];
 
 export default function HomeScreen({ navigation }) {
-  const { user, logout, t } = useApp();
+  const { user, logout, t, unlocks } = useApp();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -28,9 +30,10 @@ export default function HomeScreen({ navigation }) {
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
       <View style={styles.topBar}>
-        <View style={styles.logoRow}><Text style={styles.logoIcon}>📖</Text><Text style={styles.logoText}>Golpoverse</Text></View>
+        <View style={styles.logoRow}><BookIcon size={23} color="#FFFFFF" /><Text style={styles.logoText}>Golpoverse</Text></View>
         <View style={styles.wallet}>
-          <Text style={styles.coins}>◉ {user?.coins ?? 250}</Text>
+          <GoldCoin size={18} />
+          <Text style={styles.coins}>{user?.coins ?? 250}</Text>
           <TouchableOpacity style={styles.buy} onPress={() => navigation.navigate('Premium')}>
             <Text style={styles.buyText}>Buy</Text>
           </TouchableOpacity>
@@ -43,12 +46,12 @@ export default function HomeScreen({ navigation }) {
       <Text style={styles.hero}>{t('homeHero')}</Text>
       <Text style={styles.sub}>{t('homeSub')}</Text>
       <View style={styles.links}>
-        <TouchableOpacity onPress={() => navigation.navigate('Settings')}><Text style={styles.link}>⚙ {t('homeSettings')}</Text></TouchableOpacity>
-        <TouchableOpacity onPress={logout}><Text style={styles.link}>↩ {t('homeLogout')}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate('Settings')}><View style={styles.linkRow}><SettingsIcon size={16} color={COLORS.pale} /><Text style={styles.link}>{t('homeSettings')}</Text></View></TouchableOpacity>
+        <TouchableOpacity onPress={logout}><View style={styles.linkRow}><LogoutIcon size={16} color={COLORS.pale} /><Text style={styles.link}>{t('homeLogout')}</Text></View></TouchableOpacity>
       </View>
 
       <TouchableOpacity style={styles.searchPill} activeOpacity={0.85} onPress={() => setSheetOpen(true)}>
-        <Text style={styles.searchText}>🔍  {t('homeSearch')}</Text>
+        <View style={styles.searchLeft}><SearchIcon size={17} color={COLORS.textMuted} /><Text style={styles.searchText}>{t('homeSearch')}</Text></View>
         <Text style={styles.searchBtn}>{t('homeSearchBtn')}</Text>
       </TouchableOpacity>
 
@@ -95,7 +98,12 @@ export default function HomeScreen({ navigation }) {
       <View style={styles.newGrid}>
         {newThisMonth.map((s) => (
           <TouchableOpacity key={s.id} style={styles.cover} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-            <View style={[styles.coverArt, { backgroundColor: s.color }]}><Text style={styles.coverIcon}>📖</Text></View>
+            <View style={[styles.coverArt, { backgroundColor: s.color }]}>
+              <BookIcon size={28} color="rgba(255,255,255,0.92)" />
+              {isUnlocked(unlocks, s.id)
+                ? <Text style={styles.freeBadge}>FREE</Text>
+                : <View style={styles.lockBadge}><LockIcon size={13} color="#FFFFFF" /></View>}
+            </View>
             <Text style={styles.coverTitle} numberOfLines={2}>{s.title}</Text>
             <Text style={styles.coverMeta}>★ {s.rating}</Text>
           </TouchableOpacity>
@@ -134,23 +142,24 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
-  logoIcon: { fontSize: 22 },
   logoText: { color: COLORS.text, fontSize: 18, fontWeight: '900' },
   wallet: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 999, paddingLeft: 12, paddingVertical: 5, paddingRight: 5 },
   coins: { color: COLORS.text, fontWeight: '800' },
-  buy: { backgroundColor: 'rgba(217,179,106,0.22)', borderWidth: 1, borderColor: 'rgba(217,179,106,0.55)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  buy: { backgroundColor: 'rgba(216,185,104,0.22)', borderWidth: 1, borderColor: 'rgba(216,185,104,0.55)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   buyText: { color: COLORS.gold, fontWeight: '800' },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.glassStrong, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: COLORS.text, fontWeight: '800', fontSize: 17 },
   hero: { color: COLORS.text, fontSize: 30, fontWeight: '900', lineHeight: 36, marginTop: 20 },
   sub: { color: COLORS.textMuted, marginTop: 8 },
   links: { flexDirection: 'row', gap: 20, marginTop: 12 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   link: { color: COLORS.pale, fontWeight: '700' },
   searchPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, borderRadius: 999, padding: 14, marginTop: 18 },
+  searchLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   searchText: { color: COLORS.textMuted, fontSize: 15 },
   searchBtn: { color: COLORS.text, fontWeight: '800', backgroundColor: COLORS.glassStrong, borderWidth: 1, borderColor: COLORS.rim, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden' },
   eyebrow: { color: COLORS.pale, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
@@ -163,7 +172,8 @@ const styles = StyleSheet.create({
   newGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   cover: { width: '31%', marginBottom: 16 },
   coverArt: { height: 120, borderRadius: 14, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
-  coverIcon: { fontSize: 28 },
+  freeBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(216,185,104,0.92)', color: '#0D2B1A', fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  lockBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   coverTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
   coverMeta: { color: COLORS.textMuted, fontSize: 12 },
   sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },

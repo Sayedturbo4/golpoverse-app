@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
@@ -9,6 +9,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { COLORS } from './src/utils/theme';
+import NightScene from './src/components/NightScene';
+import { HomeIcon, BookIcon, CrownIcon } from './src/components/Icon';
 import AuthScreen from './src/screens/AuthScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import LibraryScreen from './src/screens/LibraryScreen';
@@ -21,15 +23,23 @@ import SettingsScreen from './src/screens/SettingsScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Transparent nav theme: the NightScene SVG sits behind the whole
+// navigator, so screens must not paint an opaque background.
+const NavTheme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: 'transparent', card: 'transparent' },
+};
+
 // Bottom nav: Home / Library / Premium only.
 // NOTE: do NOT use the built-in tabBarIcon slot for icon+label —
 // bottom-tabs renders icons inside a fixed 31x28 box (TabBarIcon.js),
 // which made the whole bar render empty on the phone. This custom tabBar
 // renders the three buttons directly, so icons + labels always show.
+// Icons are real SVG vectors (demo spec), never emoji.
 const TABS = [
-  { name: 'Home', icon: '🏠', labelKey: 'tabHome' },
-  { name: 'Library', icon: '📖', labelKey: 'tabLibrary' },
-  { name: 'Premium', icon: '👑', labelKey: 'tabPremium' },
+  { name: 'Home', Icon: HomeIcon, labelKey: 'tabHome' },
+  { name: 'Library', Icon: BookIcon, labelKey: 'tabLibrary' },
+  { name: 'Premium', Icon: CrownIcon, labelKey: 'tabPremium' },
 ];
 
 function MainTabBar({ state, navigation }) {
@@ -47,7 +57,7 @@ function MainTabBar({ state, navigation }) {
             activeOpacity={0.85}
             onPress={() => navigation.navigate(route.name)}
           >
-            <Text style={styles.tabIcon}>{tab.icon}</Text>
+            <tab.Icon size={22} color={focused ? '#FFFFFF' : 'rgba(238,245,233,0.72)'} />
             <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{t(tab.labelKey)}</Text>
           </TouchableOpacity>
         );
@@ -70,7 +80,7 @@ function Root() {
   const { user, loaded } = useApp();
   if (!loaded) return <View style={styles.loading}><Text style={{ color: COLORS.text }}>Golpoverse…</Text></View>;
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right', cardStyle: { backgroundColor: 'transparent' } }}>
       {user ? (
         <>
           <Stack.Screen name="Main" component={MainTabs} />
@@ -88,13 +98,17 @@ function Root() {
 
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg }}>
       <SafeAreaProvider>
         <AppProvider>
           <StatusBar style="light" />
-          <NavigationContainer>
-            <Root />
-          </NavigationContainer>
+          <View style={{ flex: 1 }}>
+            {/* Demo night scene — fixed behind every screen */}
+            <NightScene />
+            <NavigationContainer theme={NavTheme}>
+              <Root />
+            </NavigationContainer>
+          </View>
         </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -109,7 +123,7 @@ const styles = StyleSheet.create({
     right: 16,
     height: 68,
     borderRadius: 999,
-    backgroundColor: 'rgba(15,42,29,0.85)',
+    backgroundColor: 'rgba(13,43,26,0.55)',
     borderWidth: 1,
     borderColor: COLORS.rim,
     paddingHorizontal: 8,
@@ -119,7 +133,6 @@ const styles = StyleSheet.create({
   },
   tabPill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 999 },
   tabPillActive: { backgroundColor: COLORS.pillActive },
-  tabIcon: { fontSize: 20, color: COLORS.text },
-  tabLabel: { fontSize: 11, color: COLORS.textMuted, fontWeight: '700', marginTop: 1 },
+  tabLabel: { fontSize: 11, color: 'rgba(238,245,233,0.72)', fontWeight: '700', marginTop: 1 },
   tabLabelActive: { color: COLORS.text },
 });

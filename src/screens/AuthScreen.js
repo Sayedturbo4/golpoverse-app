@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { checkUsernameAvailable } from '../data/users';
 import { COLORS } from '../utils/theme';
 import { GlassCard, GlassButton } from '../components/Glass';
+import { BookIcon } from '../components/Icon';
 
 // Login first; Sign up is the second tab.
 // Sign up: name, unique username with AUTO availability check (no Check
@@ -74,7 +75,7 @@ export default function AuthScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 10 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.logoBox}><Text style={styles.logoIcon}>📖</Text></View>
+        <View style={styles.logoBox}><BookIcon size={34} color="#FFFFFF" /></View>
         <Text style={styles.title}>Golpoverse</Text>
         <Text style={styles.tagline}>গল্পের জগৎ, এক জায়গায়</Text>
 
@@ -143,10 +144,9 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 20, paddingBottom: 60, alignItems: 'center' },
   logoBox: { width: 72, height: 72, borderRadius: 20, backgroundColor: COLORS.glass, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center', marginTop: 30 },
-  logoIcon: { fontSize: 34 },
   title: { color: COLORS.text, fontSize: 34, fontWeight: '900', marginTop: 12 },
   tagline: { color: COLORS.textMuted, fontSize: 15, marginBottom: 20 },
   card: { width: '100%' },

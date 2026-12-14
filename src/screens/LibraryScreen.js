@@ -3,7 +3,9 @@ import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIBRARY_STORIES } from '../data/stories';
 import { COLORS } from '../utils/theme';
+import { isUnlocked } from '../utils/format';
 import { GlassCard } from '../components/Glass';
+import { BookIcon, LockIcon } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 
 const FILTERS = ['List', 'By Month', 'Genre', 'Author', 'Rating', 'Title'];
@@ -12,7 +14,7 @@ const FILTERS = ['List', 'By Month', 'Genre', 'Author', 'Rating', 'Title'];
 // Every filter does something: List = list view, By Month = month groups,
 // Genre = genre groups + genre chips, Author/Rating/Title = sorted grid.
 export default function LibraryScreen({ navigation, route }) {
-  const { t } = useApp();
+  const { t, unlocks } = useApp();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState('By Month');
   const [view, setView] = useState('grid');
@@ -51,7 +53,12 @@ export default function LibraryScreen({ navigation, route }) {
 
   const renderCover = (s) => (
     <TouchableOpacity key={s.id} style={styles.cover} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-      <View style={[styles.coverArt, { backgroundColor: s.color }]}><Text style={styles.coverIcon}>📖</Text></View>
+      <View style={[styles.coverArt, { backgroundColor: s.color }]}>
+        <BookIcon size={28} color="rgba(255,255,255,0.92)" />
+        {isUnlocked(unlocks, s.id)
+          ? <Text style={styles.freeBadge}>FREE</Text>
+          : <View style={styles.lockBadge}><LockIcon size={13} color="#FFFFFF" /></View>}
+      </View>
       <Text style={styles.coverTitle} numberOfLines={2}>{s.title}</Text>
       <Text style={styles.coverMeta}>★ {s.rating}</Text>
     </TouchableOpacity>
@@ -114,7 +121,7 @@ export default function LibraryScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
   title: { color: COLORS.text, fontSize: 28, fontWeight: '900' },
   sub: { color: COLORS.textMuted, marginTop: 4 },
@@ -130,7 +137,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   cover: { width: '31%', marginBottom: 16 },
   coverArt: { height: 120, borderRadius: 14, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
-  coverIcon: { fontSize: 28 },
+  freeBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(216,185,104,0.92)', color: '#0D2B1A', fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  lockBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   coverTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
   coverMeta: { color: COLORS.textMuted, fontSize: 12 },
   listTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },

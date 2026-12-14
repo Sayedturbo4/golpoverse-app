@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 import { checkUsernameAvailable } from '../data/users';
 import { COLORS } from '../utils/theme';
 import { GlassCard } from '../components/Glass';
+import { BookIcon, DownloadIcon, BellIcon, WifiIcon, SettingsIcon, LogoutIcon, CodeIcon, CameraIcon } from '../components/Icon';
 
 // Profile: photo upload, edit name + username (auto-check), stats,
 // My Library, Downloads (offline), toggles, Settings, Log out, Developer.
@@ -36,9 +37,9 @@ export default function ProfileScreen({ navigation }) {
     setMsg('Profile saved — updated everywhere, including Settings.');
   };
 
-  const row = (icon, label, right, onPress) => (
+  const row = (iconNode, label, right, onPress) => (
     <TouchableOpacity style={styles.row} onPress={onPress}>
-      <Text style={styles.rowIcon}>{icon}</Text>
+      <View style={styles.rowIcon}>{iconNode}</View>
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={styles.rowRight}>{right || ''}</Text>
     </TouchableOpacity>
@@ -50,7 +51,7 @@ export default function ProfileScreen({ navigation }) {
       <GlassCard style={{ alignItems: 'center' }}>
         <TouchableOpacity onPress={pickPhoto} style={styles.avatarWrap}>
           {user?.photo ? <Image source={{ uri: user.photo }} style={styles.avatarImg} /> : <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>}
-          <Text style={styles.camera}>📷</Text>
+          <View style={styles.camera}><CameraIcon size={15} color="#FFFFFF" /></View>
         </TouchableOpacity>
         <TouchableOpacity onPress={pickPhoto}><Text style={styles.changePhoto}>Change photo</Text></TouchableOpacity>
         <Text style={styles.name}>{user?.name}</Text>
@@ -77,13 +78,13 @@ export default function ProfileScreen({ navigation }) {
       </GlassCard>
 
       <GlassCard style={{ marginTop: 14 }}>
-        {row('📖', t('profLibrary'), `${library.length} stories`, () => navigation.navigate('Library'))}
-        {row('⬇', t('profDownloads'), t('profOffline'), null)}
-        <View style={styles.row}><Text style={styles.rowIcon}>🔔</Text><Text style={styles.rowLabel}>{t('profNotif')}</Text><Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} /></View>
-        <View style={styles.row}><Text style={styles.rowIcon}>📶</Text><Text style={styles.rowLabel}>{t('profWifi')}</Text><Switch value={settings.wifiOnly} onValueChange={(v) => updateSettings({ wifiOnly: v })} /></View>
-        {row('⚙', t('profSettings'), t('profAccount'), () => navigation.navigate('Settings'))}
-        {row('↩', t('profLogout'), t('profLogoutSub'), () => Alert.alert('Log out?', 'You will need to log in again to keep reading.', [{ text: 'Cancel' }, { text: 'Log out', onPress: logout }]))}
-        {row('‹›', t('profDev'), t('profAdmin'), () => Alert.alert('Developer', 'Admin Panel is a separate website (Firebase free hosting, e.g. admin.golpoverse.com). It opens in your browser.'))}
+        {row(<BookIcon size={19} color={COLORS.text} />, t('profLibrary'), `${library.length} stories`, () => navigation.navigate('Library'))}
+        {row(<DownloadIcon size={19} color={COLORS.text} />, t('profDownloads'), t('profOffline'), null)}
+        <View style={styles.row}><View style={styles.rowIcon}><BellIcon size={19} color={COLORS.text} /></View><Text style={styles.rowLabel}>{t('profNotif')}</Text><Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} /></View>
+        <View style={styles.row}><View style={styles.rowIcon}><WifiIcon size={19} color={COLORS.text} /></View><Text style={styles.rowLabel}>{t('profWifi')}</Text><Switch value={settings.wifiOnly} onValueChange={(v) => updateSettings({ wifiOnly: v })} /></View>
+        {row(<SettingsIcon size={19} color={COLORS.text} />, t('profSettings'), t('profAccount'), () => navigation.navigate('Settings'))}
+        {row(<LogoutIcon size={19} color={COLORS.text} />, t('profLogout'), t('profLogoutSub'), () => Alert.alert('Log out?', 'You will need to log in again to keep reading.', [{ text: 'Cancel' }, { text: 'Log out', onPress: logout }]))}
+        {row(<CodeIcon size={19} color={COLORS.text} />, t('profDev'), t('profAdmin'), () => Alert.alert('Developer', 'Admin Panel is a separate website (Firebase free hosting, e.g. admin.golpoverse.com). It opens in your browser.'))}
       </GlassCard>
       <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
     </ScrollView>
@@ -91,13 +92,13 @@ export default function ProfileScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
   title: { color: COLORS.text, fontSize: 28, fontWeight: '900', marginBottom: 12 },
   avatarWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: COLORS.glassStrong, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
   avatarImg: { width: 96, height: 96, borderRadius: 48 },
   avatarText: { color: COLORS.text, fontSize: 38, fontWeight: '900' },
-  camera: { position: 'absolute', right: -2, bottom: -2, fontSize: 20 },
+  camera: { position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.green, borderWidth: 1, borderColor: COLORS.rim, alignItems: 'center', justifyContent: 'center' },
   changePhoto: { color: COLORS.pale, fontWeight: '700', marginTop: 10 },
   name: { color: COLORS.text, fontSize: 22, fontWeight: '800', marginTop: 10 },
   handle: { color: COLORS.textMuted, marginTop: 4 },
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
   saveText: { color: COLORS.text, fontWeight: '800' },
   msg: { color: COLORS.gold, marginTop: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: COLORS.rim },
-  rowIcon: { fontSize: 18 },
+  rowIcon: { width: 22, alignItems: 'center', justifyContent: 'center' },
   rowLabel: { color: COLORS.text, fontWeight: '700', flex: 1 },
   rowRight: { color: COLORS.textMuted },
   foot: { color: COLORS.textMuted, marginTop: 16, textAlign: 'center', fontSize: 12 },

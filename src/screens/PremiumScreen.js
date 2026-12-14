@@ -8,6 +8,7 @@ import { searchUsers } from '../data/users';
 import { COLORS } from '../utils/theme';
 import { GlassCard, GlassButton } from '../components/Glass';
 import { CoinPackCard } from '../components/CoinPackCard';
+import { GoldCoin } from '../components/Icon';
 import { buyCoins } from '../utils/billing';
 
 // Premium: wallet card, all 17 coin packs with glass Buy beside every pack.
@@ -47,7 +48,7 @@ export default function PremiumScreen({ navigation }) {
 
       <GlassCard>
         <Text style={styles.walletLabel}>{t('premWallet')}</Text>
-        <Text style={styles.balance}>◉ {user?.coins ?? 250} {t('premCoins')}</Text>
+        <View style={styles.balanceRow}><GoldCoin size={26} /><Text style={styles.balance}>{user?.coins ?? 250} {t('premCoins')}</Text></View>
         <Text style={styles.meta}>{t('premCoinNote')}</Text>
         <Text style={styles.meta}>{t('premCoinRate')}</Text>
       </GlassCard>
@@ -109,12 +110,13 @@ export default function PremiumScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: COLORS.bg },
+  wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
   title: { color: COLORS.text, fontSize: 28, fontWeight: '900' },
   sub: { color: COLORS.textMuted, marginTop: 4 },
   walletLabel: { color: COLORS.textMuted, fontWeight: '700' },
-  balance: { color: COLORS.text, fontSize: 30, fontWeight: '900', marginTop: 6 },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 6 },
+  balance: { color: COLORS.text, fontSize: 30, fontWeight: '900' },
   meta: { color: COLORS.textMuted, marginTop: 6, lineHeight: 19 },
   giftRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
   giftTitle: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
