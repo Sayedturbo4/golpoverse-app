@@ -17,7 +17,7 @@
   "devDependencies": {
     "@babel/core": "^7.26.0"
   },
-  "main": "App.js",
+  "main": "index.js",
   "name": "golpoverse",
   "private": true,
   "scripts": {
