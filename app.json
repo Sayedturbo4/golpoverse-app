@@ -22,7 +22,8 @@
     "name": "Golpoverse",
     "orientation": "portrait",
     "plugins": [
-      "expo-image-picker"
+      "expo-image-picker",
+      "./plugins/withBundleInDebug"
     ],
     "scheme": "golpoverse",
     "slug": "golpoverse",
