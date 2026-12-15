@@ -1,33 +1,41 @@
 // Demo users for gift search / username-availability check.
 // In the real app this is a Firestore query on collection "users"
-// (username is unique; search is by username or display name).
+// (username is unique; search is by username).
+// Demo-known gift receivers (exact match, case-insensitive, leading
+// "@" stripped): sayedhasan, golpo.reader, rahat.
+export const GIFT_USERS = ['sayedhasan', 'golpo.reader', 'rahat'];
+
 export const DEMO_USERS = [
-  { username: 'riya.reads', name: 'Riya Rahman', photo: null, verified: true },
+  { username: 'sayedhasan', name: 'Sayed Hasan', photo: null, verified: false },
   { username: 'golpo.reader', name: 'Golpo Reader', photo: null, verified: false },
-  { username: 'saba.reads', name: 'Saba Rahman', photo: null, verified: true },
-  { username: 'rahim.reads', name: 'Rahim Uddin', photo: null, verified: false },
-  { username: 'tania.reads', name: 'Tania Akter', photo: null, verified: false },
-  { username: 'ariful.reads', name: 'Ariful Islam', photo: null, verified: true },
+  { username: 'rahat', name: 'Rahat Hasan', photo: null, verified: false },
 ];
 
-// Usernames already taken in the demo (includes the demo account itself).
+// Usernames already taken in the demo (demo rule, matches the fixed UI
+// demo's signup + edit-profile checks).
 export const TAKEN_USERNAMES = [
-  'riya.reads', 'golpo.reader', 'saba.reads', 'rahim.reads',
-  'tania.reads', 'ariful.reads', 'golpoverse', 'admin', 'sayed',
+  'sayed', 'golpo', 'admin', 'sayedhasan', 'golpo.reader', 'rahat',
 ];
+
+export function normalizeGiftQuery(query) {
+  return String(query || '').replace(/^@/, '').trim().toLowerCase();
+}
+
+export function isKnownGiftUser(query) {
+  const q = normalizeGiftQuery(query);
+  return q.length > 0 && GIFT_USERS.includes(q);
+}
 
 export function searchUsers(query) {
-  const q = query.trim().toLowerCase();
+  const q = normalizeGiftQuery(query);
   if (q.length < 2) return [];
-  return DEMO_USERS.filter(
-    (u) => u.username.toLowerCase().includes(q) || u.name.toLowerCase().includes(q),
-  );
+  return DEMO_USERS.filter((u) => u.username.toLowerCase().includes(q));
 }
 
 export function checkUsernameAvailable(username) {
   // Strict: the RAW value must match — do NOT lowercase before the test,
   // otherwise "SayedHasan" would wrongly pass as available.
-  const u = username.trim();
+  const u = String(username || '').trim();
   if (!u) return { state: 'empty' };
   if (!/^[a-z0-9._]{3,20}$/.test(u)) {
     return { state: 'invalid', message: 'Use 3–20 lowercase letters, numbers, dot or underscore.' };

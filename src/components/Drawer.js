@@ -9,6 +9,8 @@ import { BADGES } from '../data/badges';
 // Hamburger drawer (Home): slides in from the left, 272px, scrim behind.
 // Lightweight: plain Animated translateX + opacity with the native
 // driver, no Reanimated, no blur, no big shadow — just a border.
+// Rows match the demo: icon chip + title + subtitle. The Wallet row is
+// "Wallet & gifts" (video bug f — it was mislabeled before).
 const DRAWER_W = 272;
 const PEEKABOO = require('../../assets/golpoverse-option-2-peekaboo-2-app-icon-512.png');
 
@@ -29,7 +31,7 @@ export default function Drawer() {
     closeDrawer();
     navigate(screen);
   };
-  const soon = () => showToast(t('comingSoon'));
+  const soon = () => showToast(t('soon'));
 
   const equipped = user?.badges
     ? BADGES.filter((b) => user.badges[b.id]?.equipped)
@@ -61,32 +63,30 @@ export default function Drawer() {
           )}
           <View style={styles.headerText}>
             <View style={styles.nameRow}>
-              <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{user?.name || 'Golpo Reader'}</Text>
+              <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{user?.name || 'Sayed Hasan'}</Text>
               {equipped.map((b) => (
                 <BadgeIcon key={b.id} kind={b.kind} size={16} />
               ))}
             </View>
             <Text style={[styles.handle, { color: theme.textMuted }]} numberOfLines={1}>
-              @{user?.username || 'golpo.reader'} · {user?.address || 'Dhaka'}
+              @{user?.username || 'sayedhasan'} · {user?.address || 'Dhaka'}
             </Text>
-            {user?.badges?.verified?.equipped ? (
-              <Text style={[styles.verified, { color: theme.gold }]}>✓ {t('verified')}</Text>
-            ) : null}
           </View>
         </View>
 
         <View style={[styles.divider, { backgroundColor: theme.rim }]} />
 
-        <DrawerRow icon={<SettingsIcon size={21} color={theme.text} />} label={t('settings')} onPress={() => go('Settings')} theme={theme} />
-        <DrawerRow icon={<WalletIcon size={21} color={theme.text} />} label={t('walletSub')} onPress={() => go('Wallet')} theme={theme} />
-        <DrawerRow icon={<HistoryIcon size={21} color={theme.text} />} label={t('coinHistory')} onPress={() => go('CoinHistory')} theme={theme} />
-        <DrawerRow icon={<BellIcon size={21} color={theme.text} />} label={t('notifications')} onPress={soon} theme={theme} />
-        <DrawerRow icon={<CodeIcon size={21} color={theme.text} />} label={t('developer')} onPress={soon} theme={theme} />
+        <DrawerRow icon={<SettingsIcon size={18} color="#FFFFFF" />} bg="#54655A" label={t('settings')} sub={t('settingsSub')} onPress={() => go('Settings')} theme={theme} />
+        <DrawerRow icon={<WalletIcon size={18} color="#FFFFFF" />} bg="#5D946E" label={t('wallet')} sub={t('walletSub')} onPress={() => go('Wallet')} theme={theme} />
+        <DrawerRow icon={<HistoryIcon size={18} color="#FFFFFF" />} bg="#7D8F6A" label={t('coinHistory')} sub={t('coinHistorySub')} onPress={() => go('CoinHistory')} theme={theme} />
+        <DrawerRow icon={<BellIcon size={18} color="#FFFFFF" />} bg="#AD4A70" label={t('notifications')} sub={t('notificationsSub')} onPress={soon} theme={theme} />
+        <DrawerRow icon={<CodeIcon size={18} color="#FFFFFF" />} bg="#357A68" label={t('developer')} sub={t('developerSub')} onPress={soon} theme={theme} />
 
         <View style={[styles.divider, { backgroundColor: theme.rim }]} />
 
         <DrawerRow
-          icon={<LogoutIcon size={21} color={theme.danger} />}
+          icon={<LogoutIcon size={18} color="#FFB09C" />}
+          bg="#8A5A4A"
           label={t('logout')}
           onPress={() => { closeDrawer(); logout(); showToast(t('loggedOut')); }}
           theme={theme}
@@ -102,11 +102,14 @@ export default function Drawer() {
   );
 }
 
-function DrawerRow({ icon, label, onPress, theme, danger }) {
+function DrawerRow({ icon, bg, label, sub, onPress, theme, danger }) {
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={styles.row}>
-      {icon}
-      <Text style={[styles.rowLabel, { color: danger ? theme.danger : theme.text }]}>{label}</Text>
+      <View style={[styles.iconChip, { backgroundColor: bg }]}>{icon}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowLabel, { color: danger ? theme.danger : theme.text }]}>{label}</Text>
+        {sub ? <Text style={[styles.rowSub, { color: theme.textMuted }]}>{sub}</Text> : null}
+      </View>
     </TouchableOpacity>
   );
 }
@@ -132,10 +135,11 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   name: { fontSize: 17, fontWeight: '800' },
   handle: { fontSize: 13, marginTop: 2 },
-  verified: { fontSize: 12, fontWeight: '700', marginTop: 3 },
   divider: { height: 1, marginVertical: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
-  rowLabel: { fontSize: 16, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 10, minHeight: 54 },
+  iconChip: { width: 37, height: 37, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { fontSize: 15, fontWeight: '700' },
+  rowSub: { fontSize: 11.5, fontWeight: '500', marginTop: 1 },
   footer: { position: 'absolute', left: 16, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 8 },
   footerLogo: { width: 22, height: 22, borderRadius: 6 },
   footerText: { fontSize: 13, fontWeight: '700' },

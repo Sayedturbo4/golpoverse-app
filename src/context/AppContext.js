@@ -39,15 +39,15 @@ const DEFAULT_SETTINGS = {
 };
 
 const DEMO_USER = {
-  name: 'Golpo Reader',
-  username: 'golpo.reader',
-  email: 'golpo.reader@example.com',
+  name: 'Sayed Hasan',
+  username: 'sayedhasan',
+  email: 'sayed@email.com',
   phone: '',
   photo: null,
   coins: 250,
-  bio: '',
+  bio: 'Story lover — mystery and old Dhaka tales are my favourites.',
   address: 'Dhaka',
-  gender: '',
+  gender: 'male',
   aboutPublic: true,
   socials: [],
   cover: DEFAULT_COVER,
@@ -92,8 +92,11 @@ export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [unlocks, setUnlocks] = useState({}); // storyId -> { forever, until }
-  const [library, setLibrary] = useState(['city-of-fog', 'moonlight']);
+  const [library, setLibrary] = useState([1, 2, 3]);
   const [chaptersRead, setChaptersRead] = useState(12);
+  // Chapters actually opened — "Chapters read" counts only FIRST opens,
+  // never Prev / re-reads (video bug e). Default profile starts at 12.
+  const [readChapters, setReadChapters] = useState([]); // "storyId:chapter"
   const [loaded, setLoaded] = useState(false);
   const [pending2FA, setPending2FA] = useState(false);
   const [pendingAuth, setPendingAuth] = useState(null);
@@ -188,10 +191,14 @@ export function AppProvider({ children }) {
         const saved = await AsyncStorage.getItem(STATE_KEY);
         if (saved) {
           const s = JSON.parse(saved);
-          if (s.settings) setSettings({ ...DEFAULT_SETTINGS, ...s.settings });
+          // Build #10: the exact demo has no working 2FA toggle, so a stale
+          // twoFactor flag saved by build #9 must not gate login with no
+          // way to turn it off. Force it off on load.
+          if (s.settings) setSettings({ ...DEFAULT_SETTINGS, ...s.settings, twoFactor: false });
           if (s.unlocks) setUnlocks(s.unlocks);
           if (s.library) setLibrary(s.library);
           if (typeof s.chaptersRead === 'number') setChaptersRead(s.chaptersRead);
+          if (Array.isArray(s.readChapters)) setReadChapters(s.readChapters);
           if (s.readerMode) setReaderMode(s.readerMode);
           else if (s.settings && s.settings.appTheme === 'light') setReaderMode('light');
           // When Firebase is configured the session comes from
@@ -208,9 +215,9 @@ export function AppProvider({ children }) {
     if (!loaded) return;
     AsyncStorage.setItem(
       STATE_KEY,
-      JSON.stringify({ settings, unlocks, library, chaptersRead, user, readerMode, rememberMe: !!user }),
+      JSON.stringify({ settings, unlocks, library, chaptersRead, readChapters, user, readerMode, rememberMe: !!user }),
     ).catch(() => {});
-  }, [settings, unlocks, library, chaptersRead, user, readerMode, loaded]);
+  }, [settings, unlocks, library, chaptersRead, readChapters, user, readerMode, loaded]);
 
   // Keep the per-uid profile (name / username / coins / badges / socials…)
   // saved.
@@ -230,11 +237,11 @@ export function AppProvider({ children }) {
   }, []);
 
   // ---- theme / coin style / reader size ------------------------------
+  // Theme and reader mode are stored independently (video bug t): a
+  // theme switch must NOT force the reader mode.
   const setAppTheme = (name) => {
     const next = name === 'light' ? 'light' : 'dark';
     setSettings((s) => ({ ...s, appTheme: next }));
-    // The reading page follows the app theme — unless Old Book is on.
-    setReaderMode((m) => (m === 'oldbook' ? m : next));
   };
   const toggleTheme = () => setAppTheme(settings.appTheme === 'dark' ? 'light' : 'dark');
   const setCoinStyle = (style) => setSettings((s) => ({ ...s, coinStyle: style }));
@@ -263,9 +270,9 @@ export function AppProvider({ children }) {
           setPending2FA(true);
           return { needs2FA: true };
         }
-        await applyFirebaseUser(cred.user);
+        const profile = await applyFirebaseUser(cred.user);
         setPending2FA(false);
-        return { ok: true };
+        return { ok: true, name: profile?.name };
       } catch (e) {
         return { ok: false, message: firebaseErrorMessage(e) };
       }
@@ -278,7 +285,7 @@ export function AppProvider({ children }) {
     const name = id.includes('@') ? 'Golpo Reader' : id;
     setUser(withProfileDefaults({ ...DEMO_USER, name, username: DEMO_USER.username, email: id.includes('@') ? id : DEMO_USER.email }));
     setPending2FA(false);
-    return { ok: true };
+    return { ok: true, name };
   };
 
   const verify2FA = async (code) => {
@@ -330,11 +337,21 @@ export function AppProvider({ children }) {
     return { ok: true };
   };
 
-  const loginWithDemo = () => {
-    setUser(withProfileDefaults(DEMO_USER));
-    setPending2FA(false);
-    setPendingAuth(null);
-    return { ok: true };
+  // Sign in right after a password reset (step 3): the step-1 email +
+  // the new password, straight to Home. Used by the forgot-password
+  // flow after confirmPasswordReset succeeds.
+  const signInAfterReset = async (email, password) => {
+    if (!FIREBASE_CONFIGURED || !auth) {
+      setUser(withProfileDefaults({ ...DEMO_USER, email }));
+      return { ok: true, demo: true };
+    }
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      await applyFirebaseUser(cred.user);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: firebaseErrorMessage(e) };
+    }
   };
 
   const logout = async () => {
@@ -365,7 +382,7 @@ export function AppProvider({ children }) {
   };
 
   const confirmNewPassword = async (code, pw) => {
-    if (!code) return { ok: false, message: 'Open the reset link from your email first.' };
+    if (!code) return { ok: false, message: t('resetLinkOpenFirst') };
     if (!pw || pw.length < 6) return { ok: false, message: 'Password must be at least 6 characters.' };
     if (FIREBASE_CONFIGURED && auth) {
       try {
@@ -439,18 +456,18 @@ export function AppProvider({ children }) {
   // record. The GPA-style id is a demo id until real Play Billing lands.
   const recordPurchase = (pack) => {
     addCoins(pack.coins);
-    addTxn({ kind: 'purchase', label: `${pack.coins} Coins pack`, coins: pack.coins, meta: `${demoTrxId()} · $${Number(pack.price).toFixed(2)}` });
+    addTxn({ kind: 'purchase', label: `${pack.coins.toLocaleString()} ${t('coinsWord')} · ${t('packBought')}`, coins: pack.coins, meta: `$${Number(pack.price).toFixed(2)} · Google Play · TRX ${demoTrxId()}` });
   };
   const recordGiftOut = (pack, giftTo) => {
-    addTxn({ kind: 'gift-out', label: `Gift to ${giftTo.username}`, coins: -pack.coins, meta: demoGiftId() });
+    addTxn({ kind: 'gift-out', label: `${t('giftTo')} @${giftTo.username}`, coins: -pack.coins, meta: demoGiftId() });
   };
   const recordUnlock = (story) => {
-    addTxn({ kind: 'spent', label: `Unlocked “${story.title}”`, coins: -story.unlockCoins, meta: `${story.unlockCoins} Coins · ${story.unlockDays} days` });
+    addTxn({ kind: 'spent', label: story.t, coins: -story.c, meta: t('unlockSpend') });
   };
 
   const unlockWithCoins = (story) => {
-    if (!spendCoins(story.unlockCoins)) return false;
-    setUnlocks((prev) => ({ ...prev, [story.id]: { until: Date.now() + story.unlockDays * 86400000 } }));
+    if (!spendCoins(story.c)) return false;
+    setUnlocks((prev) => ({ ...prev, [story.id]: { until: Date.now() + 7 * 86400000 } }));
     recordUnlock(story);
     return true;
   };
@@ -459,6 +476,14 @@ export function AppProvider({ children }) {
     setUnlocks((prev) => ({ ...prev, [story.id]: { forever: true } }));
   };
   const addToLibrary = (id) => setLibrary((l) => (l.includes(id) ? l : [...l, id]));
+
+  // Count a chapter read only the FIRST time it is opened — never on
+  // Prev / re-reads (video bug e). Callers guard with readChapters.
+  const markChapterRead = (storyId, chapter) => {
+    const key = `${storyId}:${chapter}`;
+    setReadChapters((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    setChaptersRead((c) => c + 1);
+  };
 
   // ---- badges --------------------------------------------------------
   const buyBadge = (id) => {
@@ -475,7 +500,7 @@ export function AppProvider({ children }) {
       ...u,
       badges: { ...(u.badges || {}), [id]: { owned: true, equipped: true } },
     }));
-    addTxn({ kind: 'spent', label: `${t(badge.nameKey)} badge`, coins: -badge.price, meta: `Badge · ${badge.price} Coins` });
+    addTxn({ kind: 'spent', label: `${t(badge.nameKey)} · ${t('badgeSpend')}`, coins: -badge.price, meta: `Badge · ${badge.price} Coins` });
     return { ok: true };
   };
   const equipBadge = (id) => {
@@ -491,13 +516,13 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider
       value={{
-        loaded, user, settings, unlocks, library, chaptersRead, pending2FA,
+        loaded, user, settings, unlocks, library, chaptersRead, readChapters, markChapterRead, pending2FA,
         theme, readerMode, setReaderMode, toggleTheme, setAppTheme,
         setCoinStyle, setReaderSizeIdx,
         toast, showToast, drawerOpen, openDrawer, closeDrawer,
         pendingResetCode, setPendingResetCode,
-        sendPasswordReset, confirmNewPassword, checkUsernameRemote,
-        login, verify2FA, signUp, loginWithDemo, logout, updateProfile,
+        sendPasswordReset, confirmNewPassword, signInAfterReset, checkUsernameRemote,
+        login, verify2FA, signUp, logout, updateProfile,
         setCover, setAboutPublic, addSocialLink, removeSocialLink,
         addCoins, spendCoins, unlockWithCoins, buyForever, addToLibrary,
         addTxn, txnTotals, recordPurchase, recordGiftOut,

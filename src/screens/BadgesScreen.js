@@ -20,14 +20,14 @@ export default function BadgesScreen({ navigation }) {
       showToast(cur.equipped ? t('badgeOff') : t('badgeOn'));
     } else {
       const r = buyBadge(b.id);
-      if (r.ok) showToast(t('badgeBought'));
-      else if (r.reason === 'notEnough') showToast(t('notEnoughCoins'));
+      if (r.ok) showToast(`${t(b.nameKey)} ${t('badgeBought')}`);
+      else if (r.reason === 'notEnough') showToast(t('notEnough'));
     }
   };
 
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
-      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.goBack()}>
+      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Settings')}>
         <Text style={styles.back}>‹ {t('commonBack')}</Text>
       </TouchableOpacity>
       <Text style={styles.title}>{t('badges')}</Text>

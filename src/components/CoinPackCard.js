@@ -8,7 +8,8 @@ import { formatPrice } from '../data/coinPacks';
 // at the bottom buys. No per-card Buy button — the demo's pattern.
 export function CoinPackCard({ pack, selected, onSelect }) {
   const { theme, settings } = useApp();
-  const tagBg = pack.tag === 'BEST VALUE' ? '#B8944F' : theme.gold;
+  const tagBg = pack.tag === 'BEST VALUE' ? '#57C98A' : '#9DBF9C';
+  const tagColor = pack.tag === 'BEST VALUE' ? '#06281A' : '#2F4F38';
   return (
     <TouchableOpacity
       activeOpacity={0.85}
@@ -24,7 +25,7 @@ export function CoinPackCard({ pack, selected, onSelect }) {
     >
       {pack.tag ? (
         <View style={[styles.tag, { backgroundColor: tagBg }]}>
-          <Text style={styles.tagText}>{pack.tag}</Text>
+          <Text style={[styles.tagText, { color: tagColor }]}>{pack.tag}</Text>
         </View>
       ) : null}
       <View style={styles.row}>

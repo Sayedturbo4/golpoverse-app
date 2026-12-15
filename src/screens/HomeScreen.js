@@ -1,46 +1,48 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Modal, Image, Dimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
-import { DEMO_STORIES, LIBRARY_STORIES } from '../data/stories';
-import { isUnlocked } from '../utils/format';
-import { GlassCard, GlassButton, SectionTitle } from '../components/Glass';
-import { BookIcon, Coin, MenuIcon, SunIcon, MoonIcon, SearchIcon, LockIcon } from '../components/Icon';
+import { STORIES, storyById } from '../data/stories';
+import AppHeader from '../components/AppHeader';
+import StoryCover from '../components/StoryCover';
+import { SearchIcon } from '../components/Icon';
+import { SERIF } from '../utils/fonts';
 
-// Home: hamburger drawer + Peekaboo logo, wallet pill, theme quick-switch,
-// avatar. Search pill -> glass sheet with trending + live results.
-// Banner carousel (swipeable, auto-slides 4.2s, pauses 6s after touch),
-// then demo sections: Continue Reading, Featured, Browse by mood,
-// Trending now (ranked 1–5), New this month (6 covers), Premium banner.
-// Build #9: theme-aware, lightweight (paging ScrollView, no animation
-// library), no Settings/Log out links (they live in the drawer now).
-const MOODS = ['Romance', 'Mystery', 'Thriller', 'Fantasy', 'Horror', 'Drama'];
-const PEEKABOO = require('../../assets/golpoverse-option-2-peekaboo-2-app-icon-512.png');
+// Home — exact match with the fixed UI demo:
+// header → search (inline filter) → 3-slide banner → Continue Reading
+// (story 1, Chapter 7/24 · 62%) → Browse by mood chips → Trending this
+// week (top 5 by rating) → New this month (first 6). NO Featured, NO
+// Premium banner. Banner auto-slides 4.2s, pauses 6s after touch.
+const MOODS = ['all', 'mystery', 'romance', 'thriller', 'fantasy', 'horror', 'drama'];
 const BANNERS = [
-  { storyId: 'city-of-fog', labelKey: 'bannerNew' },
-  { storyId: 'moonlight', labelKey: 'bannerTrending' },
-  { storyId: 'you-across-the-river', labelKey: 'bannerPick' },
+  { storyId: 1, tagKey: 'tagNew' },
+  { storyId: 3, tagKey: 'tagTrend' },
+  { storyId: 2, tagKey: 'tagPick' },
 ];
 const BANNER_W = Dimensions.get('window').width - 36;
 
+function bannerSub(story, t) {
+  if (story.id === 1) return `${t('ch1free')} · ${t('g_' + story.g)}`;
+  return `${story.ch} ${t('chapters')} · ${t('g_' + story.g)}`;
+}
+
 export default function HomeScreen({ navigation }) {
-  const { user, t, unlocks, theme, settings, openDrawer, toggleTheme } = useApp();
+  const { t, theme, settings } = useApp();
   const insets = useSafeAreaInsets();
   const styles = makeStyles(theme);
   const [query, setQuery] = useState('');
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [mood, setMood] = useState('all');
   const [bannerIdx, setBannerIdx] = useState(0);
   const bannerRef = useRef(null);
   const idxRef = useRef(0);
   const pausedUntil = useRef(0);
-  const trending = ['City of Fog', 'Moonlight', 'Mystery', 'Romance'];
-  const results = query.trim().length > 1
-    ? DEMO_STORIES.filter((s) => (s.title + s.author + s.genre).toLowerCase().includes(query.toLowerCase()))
-    : [];
-  const continueStory = DEMO_STORIES[1];
-  const trendingNow = [...DEMO_STORIES].sort((a, b) => b.rating - a.rating).slice(0, 5);
-  const newThisMonth = LIBRARY_STORIES.filter((s) => s.month === 'December 2026').slice(0, 6);
-  const banners = BANNERS.map((b) => ({ ...b, story: DEMO_STORIES.find((s) => s.id === b.storyId) })).filter((b) => b.story);
+
+  const trending = useMemo(() => [...STORIES].sort((a, b) => b.r - a.r).slice(0, 5), []);
+  const newThisMonth = useMemo(() => STORIES.slice(0, 6), []);
+  const banners = useMemo(
+    () => BANNERS.map((b) => ({ ...b, story: storyById(b.storyId) })).filter((b) => b.story),
+    [],
+  );
 
   // Banner auto-advance every 4.2s; a touch pauses it for 6s.
   useEffect(() => {
@@ -62,44 +64,40 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  const isDark = settings.appTheme !== 'light';
+  // The grid under "New this month": search filters it, mood chips
+  // filter it, otherwise it shows the first 6 stories.
+  const gridStories = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q) {
+      return STORIES.filter((s) => (s.t + ' ' + s.a + ' ' + t('g_' + s.g)).toLowerCase().includes(q));
+    }
+    if (mood === 'all') return newThisMonth;
+    const list = STORIES.filter((s) => s.g === mood);
+    return list.length ? list : STORIES.slice(0, 3);
+  }, [query, mood, newThisMonth, t]);
+
+  const continueStory = STORIES[0];
+  const isLight = settings.appTheme === 'light';
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity activeOpacity={0.85} onPress={openDrawer} hitSlop={8}>
-          <MenuIcon size={24} color={theme.text} />
-        </TouchableOpacity>
-        <View style={styles.logoRow}>
-          <Image source={PEEKABOO} style={styles.logoImg} />
-          <Text style={styles.logoText}>Golpoverse</Text>
-        </View>
-        <View style={styles.wallet}>
-          <Coin size={18} styleKey={settings.coinStyle} />
-          <Text style={styles.coins}>{user?.coins ?? 250}</Text>
-          <TouchableOpacity style={styles.buy} activeOpacity={0.85} onPress={() => navigation.navigate('Premium')}>
-            <Text style={styles.buyText}>Buy</Text>
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity activeOpacity={0.85} onPress={toggleTheme} hitSlop={8}>
-          {isDark ? <SunIcon size={22} color={theme.text} /> : <MoonIcon size={22} color={theme.text} />}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.avatar} activeOpacity={0.85} onPress={() => navigation.navigate('Profile')}>
-          {user?.photo ? (
-            <Image source={{ uri: user.photo }} style={styles.avatarImg} />
-          ) : (
-            <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>
-          )}
-        </TouchableOpacity>
+    <ScrollView
+      style={styles.wrap}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+    >
+      <AppHeader navigation={navigation} />
+
+      {/* Search — filters the grid below, inline on the page */}
+      <View style={styles.search}>
+        <SearchIcon size={17} color={theme.textMuted} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder={t('searchPh')}
+          placeholderTextColor={theme.textMuted}
+          value={query}
+          onChangeText={setQuery}
+          autoCapitalize="none"
+        />
       </View>
-
-      <Text style={styles.hero}>{t('homeHero')}</Text>
-      <Text style={styles.sub}>{t('homeSub')}</Text>
-
-      <TouchableOpacity style={styles.searchPill} activeOpacity={0.85} onPress={() => setSheetOpen(true)}>
-        <View style={styles.searchLeft}><SearchIcon size={17} color={theme.textMuted} /><Text style={styles.searchText}>{t('homeSearch')}</Text></View>
-        <Text style={styles.searchBtn}>{t('homeSearchBtn')}</Text>
-      </TouchableOpacity>
 
       {/* Banner carousel — tap a banner to open its story */}
       <View style={styles.bannerWrap}>
@@ -117,108 +115,106 @@ export default function HomeScreen({ navigation }) {
               key={b.storyId}
               activeOpacity={0.9}
               onPress={() => navigation.navigate('StoryDetail', { story: b.story })}
-              style={[styles.banner, { width: BANNER_W, backgroundColor: b.story.color }]}
+              style={[styles.banner, { width: BANNER_W, backgroundColor: b.story.c1 }]}
             >
-              <View style={styles.bannerDeco}>
-                <BookIcon size={64} color="rgba(255,255,255,0.18)" />
-              </View>
+              <View style={[styles.bannerBand, { backgroundColor: b.story.c2 }]} />
+              <View style={styles.bannerShade} />
               <View style={styles.bannerText}>
-                <Text style={styles.bannerLabel}>{t(b.labelKey)}</Text>
-                <Text style={styles.bannerTitle} numberOfLines={1}>{b.story.title}</Text>
-                <Text style={styles.bannerMeta}>{b.story.author} · ★ {b.story.rating}</Text>
+                <Text style={styles.bannerTag}>{t(b.tagKey)}</Text>
+                <Text style={styles.bannerTitle} numberOfLines={1}>{b.story.t}</Text>
+                <Text style={styles.bannerMeta}>{bannerSub(b.story, t)}</Text>
               </View>
             </TouchableOpacity>
           ))}
         </ScrollView>
         <View style={styles.dots}>
           {banners.map((b, i) => (
-            <View key={b.storyId} style={[styles.dot, i === bannerIdx ? styles.dotActive : styles.dotIdle]} />
+            <TouchableOpacity
+              key={b.storyId}
+              activeOpacity={0.85}
+              onPress={() => { idxRef.current = i; setBannerIdx(i); bannerRef.current?.scrollTo({ x: i * BANNER_W, animated: true }); }}
+              style={[styles.dot, i === bannerIdx ? styles.dotActive : styles.dotIdle]}
+            />
           ))}
         </View>
       </View>
 
-      <SectionTitle>{t('homeContinue')}</SectionTitle>
-      <GlassCard onPress={() => { navigation.navigate('StoryDetail', { story: continueStory }); }}>
-        <Text style={styles.eyebrow}>CONTINUE READING</Text>
-        <Text style={styles.storyTitle}>{continueStory.title}</Text>
-        <Text style={styles.meta}>Chapter 7 of 24 · 29%</Text>
-        <View style={styles.progress}><View style={[styles.progressFill, { width: '29%' }]} /></View>
-      </GlassCard>
+      {/* Continue Reading — story 1, Chapter 7/24 · 62% */}
+      <View style={styles.sechead}><Text style={styles.secTitle}>{t('continueReading')}</Text></View>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('StoryDetail', { story: continueStory })}
+        style={styles.cont}
+      >
+        <StoryCover story={continueStory} small style={styles.contCover} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.contTitle}>{continueStory.t}</Text>
+          <Text style={styles.contMeta}>{t('chapter')} 7 / 24 · 62% {t('readWord')}</Text>
+          <View style={styles.bar}><View style={[styles.barFill, { width: '62%' }]} /></View>
+        </View>
+        <Text style={styles.contPlay}>▶</Text>
+      </TouchableOpacity>
 
-      <SectionTitle>{t('homeFeatured')}</SectionTitle>
-      <GlassCard onPress={() => navigation.navigate('StoryDetail', { story: DEMO_STORIES[0] })}>
-        <Text style={styles.eyebrow}>FEATURED THIS WEEK</Text>
-        <Text style={styles.storyTitle}>{DEMO_STORIES[0].title}</Text>
-        <Text style={styles.meta}>{DEMO_STORIES[0].synopsis}</Text>
-        <Text style={styles.meta}>★ {DEMO_STORIES[0].rating} · {DEMO_STORIES[0].reads} reads</Text>
-        <GlassButton title={t('homeReadFree')} gold style={{ marginTop: 12 }} onPress={() => navigation.navigate('Reader', { story: DEMO_STORIES[0], chapter: 1 })} />
-      </GlassCard>
-
-      <SectionTitle>{t('homeMood')}</SectionTitle>
-      <View style={styles.chips}>
+      {/* Browse by mood */}
+      <View style={styles.sechead}><Text style={styles.secTitle}>{t('browseMood')}</Text></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips}>
         {MOODS.map((m) => (
-          <TouchableOpacity key={m} style={styles.chip} activeOpacity={0.85} onPress={() => navigation.navigate('Library', { genre: m })}>
-            <Text style={styles.chipText}>{m}</Text>
+          <TouchableOpacity
+            key={m}
+            activeOpacity={0.85}
+            onPress={() => { setMood(m); setQuery(''); }}
+            style={[styles.chip, mood === m && !query && (isLight ? styles.chipActiveLight : styles.chipActive)]}
+          >
+            <Text style={[styles.chipText, mood === m && !query && styles.chipTextActive]}>{t('g_' + m)}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
 
-      <SectionTitle>{t('homeTrending')}</SectionTitle>
-      {trendingNow.map((s, i) => (
-        <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-          <View style={styles.rankRow}>
-            <Text style={styles.rank}>{i + 1}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.storyTitle}>{s.title}</Text>
-              <Text style={styles.meta}>{s.author} · ★ {s.rating} · {s.minutes} min · {s.unlockCoins} Coins · {s.unlockDays} days</Text>
-            </View>
+      {/* Trending this week — top 5 by rating, outlined gold numerals */}
+      <View style={styles.sechead}>
+        <Text style={styles.secTitle}>{t('trending')}</Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Library')}>
+          <Text style={styles.seeAll}>{t('seeAll')}</Text>
+        </TouchableOpacity>
+      </View>
+      {trending.map((s, i) => (
+        <TouchableOpacity
+          key={s.id}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('StoryDetail', { story: s })}
+          style={styles.trend}
+        >
+          <Text style={styles.rank}>{i + 1}</Text>
+          <StoryCover story={s} small style={styles.trendCover} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.trendTitle} numberOfLines={1}>{s.t}</Text>
+            <Text style={styles.trendMeta}>{s.a} · {t('g_' + s.g)}</Text>
+            <Text style={styles.trendMeta}><Text style={styles.stars}>★ {s.r}</Text> · {s.ch} {t('chapters')}</Text>
           </View>
-        </GlassCard>
+        </TouchableOpacity>
       ))}
 
-      <SectionTitle>{t('homeNew')}</SectionTitle>
-      <View style={styles.newGrid}>
-        {newThisMonth.map((s) => (
-          <TouchableOpacity key={s.id} style={styles.cover} activeOpacity={0.85} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-            <View style={[styles.coverArt, { backgroundColor: s.color }]}>
-              <BookIcon size={28} color="rgba(255,255,255,0.92)" />
-              {isUnlocked(unlocks, s.id)
-                ? <Text style={styles.freeBadge}>FREE</Text>
-                : <View style={styles.lockBadge}><LockIcon size={13} color="#FFFFFF" /></View>}
-            </View>
-            <Text style={styles.coverTitle} numberOfLines={2}>{s.title}</Text>
-            <Text style={styles.coverMeta}>★ {s.rating}</Text>
-          </TouchableOpacity>
-        ))}
+      {/* New this month — first 6 (or the search / mood result) */}
+      <View style={styles.sechead}>
+        <Text style={styles.secTitle}>{t('newMonth')}</Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Library')}>
+          <Text style={styles.seeAll}>{t('seeAll')}</Text>
+        </TouchableOpacity>
       </View>
-      <Text style={styles.meta}>{t('homeNewNote')}</Text>
-
-      <GlassCard style={{ marginTop: 22 }}>
-        <Text style={styles.storyTitle}>{t('homePremium')}</Text>
-        <Text style={styles.meta}>{t('homePremiumSub')}</Text>
-        <GlassButton title={t('homeSeePacks')} gold style={{ marginTop: 12 }} onPress={() => navigation.navigate('Premium')} />
-      </GlassCard>
-
-      {/* Search sheet — morphs open from the search pill */}
-      <Modal visible={sheetOpen} animationType="slide" transparent>
-        <View style={styles.sheetWrap}>
-          <View style={styles.sheet}>
-            <TextInput style={styles.sheetInput} placeholder={t('homeSearch')} placeholderTextColor={theme.textMuted} value={query} onChangeText={setQuery} autoFocus />
-            <Text style={styles.eyebrow}>TRENDING SEARCHES</Text>
-            <View style={styles.chips}>{trending.map((tr) => (
-              <TouchableOpacity key={tr} style={styles.chip} activeOpacity={0.85} onPress={() => setQuery(tr)}><Text style={styles.chipText}>{tr}</Text></TouchableOpacity>
-            ))}</View>
-            {results.map((s) => (
-              <TouchableOpacity key={s.id} style={styles.result} activeOpacity={0.85} onPress={() => { setSheetOpen(false); navigation.navigate('StoryDetail', { story: s }); }}>
-                <Text style={styles.resultTitle}>{s.title}</Text>
-                <Text style={styles.meta}>{s.author} · {s.genre}</Text>
-              </TouchableOpacity>
-            ))}
-            {query.trim().length > 1 && results.length === 0 ? <Text style={styles.meta}>No stories found for “{query}”.</Text> : null}
-            <GlassButton title={t('commonClose')} onPress={() => setSheetOpen(false)} style={{ marginTop: 14 }} />
-          </View>
+      {gridStories.length === 0 ? (
+        <Text style={styles.empty}>{t('noResults')}</Text>
+      ) : (
+        <View style={styles.grid}>
+          {gridStories.map((s) => (
+            <StoryCover
+              key={s.id}
+              story={s}
+              onPress={() => navigation.navigate('StoryDetail', { story: s })}
+              style={styles.gridCover}
+            />
+          ))}
         </View>
-      </Modal>
+      )}
     </ScrollView>
   );
 }
@@ -226,55 +222,94 @@ export default function HomeScreen({ navigation }) {
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
-  logoImg: { width: 28, height: 28, borderRadius: 7 },
-  logoText: { color: theme.text, fontSize: 18, fontWeight: '900' },
-  wallet: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 999, paddingLeft: 10, paddingVertical: 5, paddingRight: 5 },
-  coins: { color: theme.text, fontWeight: '800' },
-  buy: { backgroundColor: 'rgba(216,185,104,0.22)', borderWidth: 1, borderColor: 'rgba(216,185,104,0.55)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  buyText: { color: theme.gold, fontWeight: '800' },
-  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.rim, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImg: { width: 38, height: 38, borderRadius: 19 },
-  avatarText: { color: theme.text, fontWeight: '800', fontSize: 17 },
-  hero: { color: theme.text, fontSize: 30, fontWeight: '900', lineHeight: 36, marginTop: 20 },
-  sub: { color: theme.textMuted, marginTop: 8 },
-  searchPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 999, padding: 14, marginTop: 18 },
-  searchLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  searchText: { color: theme.textMuted, fontSize: 15 },
-  searchBtn: { color: theme.text, fontWeight: '800', backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.rim, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden' },
-  bannerWrap: { marginTop: 18, marginHorizontal: -18 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: theme.glass,
+    borderWidth: 1,
+    borderColor: theme.rim,
+    borderRadius: 17,
+    paddingHorizontal: 14,
+    marginTop: 16,
+  },
+  searchInput: { flex: 1, color: theme.text, fontSize: 14.5, height: 47 },
+  bannerWrap: { marginTop: 16, marginHorizontal: -18 },
   bannerScroll: { paddingLeft: 18 },
-  banner: { height: 190, borderRadius: 24, overflow: 'hidden', marginRight: 12 },
-  bannerDeco: { position: 'absolute', right: 14, top: 12 },
-  bannerText: { position: 'absolute', left: 16, right: 16, bottom: 16 },
-  bannerLabel: { color: '#0D2B1A', backgroundColor: 'rgba(216,185,104,0.95)', fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start' },
-  bannerTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900', marginTop: 8 },
-  bannerMeta: { color: 'rgba(255,255,255,0.85)', marginTop: 3 },
+  banner: { height: 190, borderRadius: 24, overflow: 'hidden', marginRight: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  bannerBand: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
+  bannerShade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(6,26,16,0.38)' },
+  bannerText: { position: 'absolute', left: 18, right: 64, bottom: 16 },
+  bannerTag: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,248,230,0.92)',
+    color: '#6A4D10',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: 'hidden',
+    textTransform: 'uppercase',
+  },
+  bannerTitle: { fontFamily: SERIF, fontSize: 21, fontWeight: '600', color: '#FFFFFF', marginTop: 8, lineHeight: 26 },
+  bannerMeta: { fontSize: 12.5, color: '#E2EFE4', fontWeight: '500', marginTop: 4 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
   dot: { height: 7, borderRadius: 4 },
-  dotActive: { width: 22, backgroundColor: '#D8BE7E' },
+  dotActive: { width: 22, backgroundColor: '#E8C476' },
   dotIdle: { width: 7, backgroundColor: theme.textMuted },
-  eyebrow: { color: theme.pale, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
-  storyTitle: { color: theme.text, fontSize: 20, fontWeight: '800', marginTop: 6 },
-  meta: { color: theme.textMuted, marginTop: 6, lineHeight: 19 },
-  progress: { height: 6, backgroundColor: theme.glassStrong, borderRadius: 3, marginTop: 12 },
-  progressFill: { height: 6, backgroundColor: theme.gold, borderRadius: 3 },
-  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  rank: { color: theme.gold, fontSize: 26, fontWeight: '900', width: 30, textAlign: 'center' },
-  newGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  cover: { width: '31%', marginBottom: 16 },
-  coverArt: { height: 120, borderRadius: 14, borderWidth: 1, borderColor: theme.rim, alignItems: 'center', justifyContent: 'center' },
-  freeBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(216,185,104,0.92)', color: '#0D2B1A', fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
-  lockBadge: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
-  coverTitle: { color: theme.text, fontSize: 13, fontWeight: '700', marginTop: 6 },
-  coverMeta: { color: theme.textMuted, fontSize: 12 },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { backgroundColor: theme.bgDeep, borderWidth: 1, borderColor: theme.rim, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, minHeight: '55%' },
-  sheetInput: { backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 16, padding: 13, color: theme.text, fontSize: 16, marginBottom: 14 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 },
-  chip: { backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
-  chipText: { color: theme.text },
-  result: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.rim },
-  resultTitle: { color: theme.text, fontSize: 16, fontWeight: '700' },
+  sechead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 },
+  secTitle: { fontSize: 17, fontWeight: '700', color: theme.text },
+  seeAll: { fontSize: 12.5, color: theme.gold, fontWeight: '600' },
+  cont: {
+    flexDirection: 'row',
+    gap: 13,
+    backgroundColor: 'rgba(87,201,138,0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(87,201,138,0.28)',
+    borderRadius: 22,
+    padding: 13,
+    alignItems: 'center',
+  },
+  contCover: { width: 56, flex: 0 },
+  contTitle: { fontSize: 15, fontWeight: '600', color: theme.text },
+  contMeta: { fontSize: 12, color: theme.textMuted, fontWeight: '500', marginTop: 2 },
+  bar: { height: 6, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 99, overflow: 'hidden', marginTop: 8 },
+  barFill: { height: 6, backgroundColor: '#57C98A', borderRadius: 99 },
+  contPlay: { fontSize: 18, color: '#7FE0AB' },
+  chips: { flexDirection: 'row' },
+  chip: {
+    borderWidth: 1,
+    borderColor: theme.rim,
+    backgroundColor: theme.glass,
+    borderRadius: 999,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    marginRight: 8,
+    minHeight: 38,
+  },
+  chipActive: { backgroundColor: '#EEF6F0', borderColor: '#EEF6F0' },
+  chipActiveLight: { backgroundColor: '#D9E7D6', borderColor: '#C3D6BF' },
+  chipText: { color: theme.text, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: '#123D27' },
+  trend: {
+    flexDirection: 'row',
+    gap: 13,
+    alignItems: 'center',
+    padding: 11,
+    backgroundColor: theme.glass,
+    borderWidth: 1,
+    borderColor: theme.rim,
+    borderRadius: 20,
+    marginBottom: 10,
+  },
+  rank: { fontSize: 25, fontWeight: '700', color: '#E8C476', width: 29, textAlign: 'center' },
+  trendCover: { width: 52, flex: 0 },
+  trendTitle: { fontFamily: SERIF, fontSize: 14.5, fontWeight: '600', color: theme.text },
+  trendMeta: { fontSize: 12, color: theme.textMuted, fontWeight: '500', marginTop: 2 },
+  stars: { color: theme.gold, fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  gridCover: { width: '31%', marginBottom: 12 },
+  empty: { color: theme.textMuted, fontWeight: '600', fontSize: 13.5, marginTop: 20, textAlign: 'center' },
 });

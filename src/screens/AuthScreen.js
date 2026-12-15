@@ -1,32 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Switch, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { checkUsernameAvailable } from '../data/users';
-import { GlassCard, GlassButton, PrimaryButton } from '../components/Glass';
+import { GlassButton, PrimaryButton } from '../components/Glass';
+import { MailIcon, CheckIcon, ShieldIcon } from '../components/Icon';
 
-// Login first; Sign up is the second tab.
-// Sign up: name, unique username with AUTO availability check (local +
-// remote Firestore check, debounced), email/phone, password. Real
-// accounts use Firebase Auth (Email/Password); the demo account button
-// logs in locally for UI testing. 2FA: if on, login asks for the
-// 6-digit code. Forgot password is a 3-step flow with a real Firebase
-// reset email; a deep link (golpoverse://reset?oobCode=…) jumps to step 3.
-// Build #9: Peekaboo logo, deep-green PrimaryButton, theme-aware.
+// Auth — exact match with the fixed UI demo (real Firebase Auth kept;
+// the demo's no-validation login is demo-only and is NOT copied):
+// Login: Peekaboo logo + "Welcome back" + "Your stories are waiting
+// for you", NO title block, NO Bengali tagline, NO demo-account button,
+// "New here? Create account" link (no Log in / Sign up tabs).
+// Password fields have the Show toggle INSIDE the field.
+// Forgot password is a 3-step flow: step 3 needs a REAL oobCode from
+// the email deep link (golpoverse://reset?oobCode=…) — "I opened the
+// link" does NOT proceed without it — and a real "Save & log in"
+// button that resets the password and signs in with the step-1 email +
+// the new password, straight to Home.
 const PEEKABOO = require('../../assets/golpoverse-option-2-peekaboo-2-app-icon-512.png');
 
 export default function AuthScreen() {
   const {
-    login, signUp, loginWithDemo, verify2FA, pending2FA, t, theme,
-    sendPasswordReset, confirmNewPassword, pendingResetCode, checkUsernameRemote, showToast,
+    login, signUp, verify2FA, pending2FA, t, theme,
+    sendPasswordReset, confirmNewPassword, signInAfterReset,
+    pendingResetCode, checkUsernameRemote, showToast,
   } = useApp();
   const insets = useSafeAreaInsets();
   const styles = makeStyles(theme);
-  const [tab, setTab] = useState('login');
+  const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'forgot1' | 'forgot2' | 'forgot3'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,21 +43,20 @@ export default function AuthScreen() {
   const [remoteState, setRemoteState] = useState(null); // 'checking' | 'taken' | 'available' | 'unknown'
   const remoteTimer = useRef(null);
 
-  // Forgot password: 0 = off, 1 = email, 2 = inbox, 3 = new password.
-  const [forgotStep, setForgotStep] = useState(0);
+  // Forgot password: step-1 email, step-2 inbox, step-3 new password.
   const [resetEmail, setResetEmail] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
 
   // A reset deep link opens step 3 directly.
   useEffect(() => {
-    if (pendingResetCode) setForgotStep(3);
+    if (pendingResetCode) setMode('forgot3');
   }, [pendingResetCode]);
   useEffect(() => () => {
     if (remoteTimer.current) clearTimeout(remoteTimer.current);
   }, []);
 
-  const usernameCheck = tab === 'signup' ? checkUsernameAvailable(username) : { state: 'empty' };
+  const usernameCheck = mode === 'signup' ? checkUsernameAvailable(username) : { state: 'empty' };
 
   const onUsernameChange = (v) => {
     const lower = v.toLowerCase();
@@ -70,14 +75,33 @@ export default function AuthScreen() {
     }
   };
 
+  const usernameHint = () => {
+    const v = username.trim();
+    if (!v) return null;
+    if (usernameCheck.state === 'invalid') return { text: t('usernameRule'), bad: true };
+    if (usernameCheck.state === 'taken') return { text: `@${v} ${t('taken')} @${v}.reads`, bad: true };
+    if (usernameCheck.state === 'available') {
+      if (remoteState === 'checking') return { text: t('checking'), bad: false };
+      if (remoteState === 'taken') return { text: `@${v} ${t('taken')} @${v}.reads`, bad: true };
+      return { text: `@${v} ${t('available')}`, bad: false };
+    }
+    return null;
+  };
+  const hint = usernameHint();
+
   const doLogin = async () => {
     if (!identifier.trim() || !password) { setError('Enter your username, phone or email and password.'); return; }
-    if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    if (password.length < 6) { setError(t('passShort')); return; }
     setError('');
     setBusy(true);
-    const r = await login({ identifier, password, rememberMe });
+    const r = await login({ identifier, password });
     setBusy(false);
-    if (r && !r.ok && !r.needs2FA) setError(r.message || 'Something went wrong — try again.');
+    if (r && r.ok) {
+      const first = String(r.name || 'Sayed').split(' ')[0];
+      showToast(t('welcomeBack').replace('Sayed', first));
+    } else if (r && !r.ok && !r.needs2FA) {
+      setError(r.message || 'Something went wrong — try again.');
+    }
   };
 
   const doVerify2FA = async () => {
@@ -89,28 +113,26 @@ export default function AuthScreen() {
 
   const doSignUp = async () => {
     if (!name.trim() || !email.trim() || !password) { setError('Fill in name, email and password.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(t('emailInvalid')); return; }
+    if (password.length < 6) { setError(t('passShort')); return; }
     setError('');
     setBusy(true);
     const r = await signUp({ name, username, email, password });
     setBusy(false);
-    if (!r.ok) setError(r.message);
-  };
-
-  const doDemoLogin = () => {
-    setError('');
-    loginWithDemo();
+    if (r && r.ok) showToast(t('accountCreated'));
+    else if (r && !r.ok) setError(r.message);
   };
 
   const doSendReset = async () => {
     const mail = resetEmail.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { setError('Enter a valid email address.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { setError(t('emailInvalid')); return; }
     setError('');
     setBusy(true);
     const r = await sendPasswordReset(mail);
     setBusy(false);
     if (r.ok) {
       showToast(t('resetSent'));
-      setForgotStep(2);
+      setMode('forgot2');
     } else {
       setError(r.message || 'Something went wrong — try again.');
     }
@@ -122,85 +144,131 @@ export default function AuthScreen() {
     else setError(r.message || 'Something went wrong — try again.');
   };
 
+  // Step 2 → step 3 ONLY with a valid reset code from the email link.
+  const doOpenedLink = () => {
+    if (!pendingResetCode) { setError(t('resetLinkOpenFirst')); return; }
+    setError('');
+    setMode('forgot3');
+  };
+
   const doSaveNewPassword = async () => {
-    if (!newPw || newPw.length < 6) { setError('Password must be at least 6 characters.'); return; }
-    if (newPw !== confirmPw) { setError(t('passwordsNoMatch')); return; }
+    if (!newPw || newPw.length < 6) { setError(t('passShort')); return; }
+    if (newPw !== confirmPw) { setError(t('passMismatch')); return; }
     setError('');
     setBusy(true);
     const r = await confirmNewPassword(pendingResetCode, newPw);
+    if (!r.ok) { setBusy(false); setError(r.message || 'Something went wrong — try again.'); return; }
+    // Reset worked — sign in with the step-1 email + the new password,
+    // straight to Home.
+    const s = await signInAfterReset(resetEmail.trim(), newPw);
     setBusy(false);
-    if (r.ok) {
-      setForgotStep(0);
-      setTab('login');
-      setNewPw('');
-      setConfirmPw('');
-      showToast(t('passwordChanged'));
-    } else {
-      setError(r.message || 'Something went wrong — try again.');
-    }
+    if (!s.ok) { setError(s.message || 'Something went wrong — try again.'); return; }
+    setMode('login');
+    setNewPw('');
+    setConfirmPw('');
+    showToast(t('passChanged'));
   };
 
-  const usernameHint = () => {
-    if (usernameCheck.state === 'available') {
-      if (remoteState === 'checking') return { text: t('checking'), color: theme.textMuted };
-      if (remoteState === 'taken') return { text: '✕ This username is already taken.', color: theme.danger };
-      return { text: '✓ This username is available.', color: theme.success };
-    }
-    if (usernameCheck.state === 'taken') return { text: `✕ ${usernameCheck.message}`, color: theme.danger };
-    if (usernameCheck.state === 'invalid') return { text: usernameCheck.message, color: theme.danger };
-    return null;
-  };
-  const hint = usernameHint();
+  const goLogin = () => { setError(''); setMode('login'); };
+  const goSignup = () => { setError(''); setMode('signup'); };
 
-  const renderForgot = () => (
-    <View>
-      <View style={styles.progress}>
-        {[1, 2, 3].map((n) => (
-          <View key={n} style={[styles.progressSeg, n <= forgotStep && styles.progressSegOn]} />
-        ))}
+  const passField = (label, value, onChange, show, setShow) => (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.inwrap}>
+        <TextInput
+          style={styles.input}
+          placeholder="••••••••"
+          placeholderTextColor={theme.textMuted}
+          value={value}
+          onChangeText={onChange}
+          secureTextEntry={!show}
+          autoCapitalize="none"
+        />
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setShow(!show)} style={styles.eye}>
+          <Text style={styles.eyeText}>{show ? t('hide') : t('show')}</Text>
+        </TouchableOpacity>
       </View>
-      {forgotStep === 1 ? (
-        <View>
-          <Text style={styles.heading}>{t('forgotTitle')}</Text>
-          <Text style={styles.sub}>{t('forgotSub')}</Text>
-          <Text style={styles.label}>{t('authEmail')}</Text>
-          <TextInput style={styles.input} placeholder="you@example.com" placeholderTextColor={theme.textMuted} value={resetEmail} onChangeText={setResetEmail} autoCapitalize="none" keyboardType="email-address" />
-          <PrimaryButton title={busy ? t('authWait') : t('sendResetLink')} onPress={doSendReset} style={{ marginTop: 16 }} />
-          <TouchableOpacity activeOpacity={0.85} onPress={() => setForgotStep(0)} style={styles.centerBtn}>
-            <Text style={styles.link}>{t('backToLogin')}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : forgotStep === 2 ? (
-        <View>
-          <Text style={styles.heading}>{t('checkInbox')}</Text>
-          <Text style={styles.sub}>{t('checkInboxSub')}</Text>
-          <Text style={styles.emailLine}>{resetEmail}</Text>
-          <PrimaryButton title={t('openedLink')} onPress={() => setForgotStep(3)} style={{ marginTop: 16 }} />
-          <GlassButton title={t('resendEmail')} onPress={doResend} style={{ marginTop: 10 }} />
-          <TouchableOpacity activeOpacity={0.85} onPress={() => setForgotStep(0)} style={styles.centerBtn}>
-            <Text style={styles.link}>{t('backToLogin')}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <View>
-          <Text style={styles.heading}>{t('newPasswordTitle')}</Text>
-          <Text style={styles.sub}>{t('newPassword')}</Text>
-          <Text style={styles.label}>{t('newPassword')}</Text>
-          <TextInput style={styles.input} placeholder="At least 6 characters" placeholderTextColor={theme.textMuted} value={newPw} onChangeText={setNewPw} secureTextEntry />
-          <Text style={styles.label}>{t('confirmPassword')}</Text>
-          <TextInput style={styles.input} placeholder="Repeat the new password" placeholderTextColor={theme.textMuted} value={confirmPw} onChangeText={setConfirmPw} secureTextEntry />
-          {pendingResetCode ? (
-            <PrimaryButton title={busy ? t('authWait') : t('saveNewPassword')} onPress={doSaveNewPassword} style={{ marginTop: 16 }} />
-          ) : (
-            <View>
-              <Text style={styles.note}>{t('resetLinkNote')}</Text>
-              <GlassButton title={t('backToLogin')} onPress={() => setForgotStep(0)} style={{ marginTop: 14 }} />
-            </View>
-          )}
-        </View>
-      )}
     </View>
   );
+
+  const steps = (n) => (
+    <View style={styles.progress}>
+      {[1, 2, 3].map((i) => (
+        <View key={i} style={[styles.progressSeg, i <= n && styles.progressSegOn]} />
+      ))}
+    </View>
+  );
+
+  const backHead = (
+    <View style={styles.backRow}>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={goLogin}
+        style={[styles.backBtn, { backgroundColor: theme.glass, borderColor: theme.rim }]}
+      >
+        <Text style={[styles.backArrow, { color: theme.text }]}>‹</Text>
+      </TouchableOpacity>
+      <Image source={PEEKABOO} style={styles.backLogo} />
+      <Text style={styles.backTitle}>{t('forgotTitle')}</Text>
+    </View>
+  );
+
+  const renderForgot = () => {
+    if (mode === 'forgot1') {
+      return (
+        <View>
+          {backHead}
+          {steps(1)}
+          <View style={styles.bigIcon}><MailIcon size={36} color="#7FE0AB" /></View>
+          <Text style={styles.centerH}>{t('resetTitle')}</Text>
+          <Text style={styles.centerSub}>{t('resetSub')}</Text>
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('email')}</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="you@email.com"
+              placeholderTextColor={theme.textMuted}
+              value={resetEmail}
+              onChangeText={setResetEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+          </View>
+          <PrimaryButton title={busy ? t('authWait') : t('sendReset')} onPress={doSendReset} style={{ marginTop: 16 }} />
+        </View>
+      );
+    }
+    if (mode === 'forgot2') {
+      return (
+        <View>
+          {backHead}
+          {steps(2)}
+          <View style={styles.bigIcon}><CheckIcon size={36} color="#7FE0AB" /></View>
+          <Text style={styles.centerH}>{t('checkInbox')}</Text>
+          <Text style={styles.centerSub}>
+            {t('checkInboxSub').split('{email}')[0]}
+            <Text style={styles.emailBold}>{resetEmail}</Text>
+            {t('checkInboxSub').split('{email}')[1]}
+          </Text>
+          <PrimaryButton title={t('openedLink')} onPress={doOpenedLink} style={{ marginTop: 16 }} />
+          <GlassButton title={t('resend')} onPress={doResend} style={{ marginTop: 10 }} />
+        </View>
+      );
+    }
+    return (
+      <View>
+        {backHead}
+        {steps(3)}
+        <View style={styles.bigIcon}><ShieldIcon size={36} color="#7FE0AB" /></View>
+        <Text style={styles.centerH}>{t('newPassTitle')}</Text>
+        <Text style={styles.centerSub}>{t('newPassSub')}</Text>
+        {passField(t('newPass'), newPw, setNewPw, showNewPw, setShowNewPw)}
+        {passField(t('confirmPass'), confirmPw, setConfirmPw, showConfirmPw, setShowConfirmPw)}
+        <PrimaryButton title={busy ? t('authWait') : t('saveLogin')} onPress={doSaveNewPassword} style={{ marginTop: 16 }} />
+      </View>
+    );
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -209,75 +277,101 @@ export default function AuthScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 10 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Image source={PEEKABOO} style={styles.logoImg} />
-        <Text style={styles.title}>Golpoverse</Text>
-        <Text style={styles.tagline}>গল্পের জগৎ, এক জায়গায়</Text>
-
-        <GlassCard style={styles.card}>
-          {pending2FA ? (
-            <View>
-              <Text style={styles.heading}>{t('auth2fa')}</Text>
-              <Text style={styles.sub}>{t('auth2faSub')}</Text>
-              <TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor={theme.textMuted} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
-              <PrimaryButton title={busy ? t('authWait') : t('authVerify')} onPress={doVerify2FA} style={{ marginTop: 16 }} />
+        {pending2FA ? (
+          <View style={styles.auth}>
+            <Image source={PEEKABOO} style={styles.logoImg} />
+            <Text style={styles.heading}>{t('auth2fa')}</Text>
+            <Text style={styles.sub}>{t('auth2faSub')}</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="6-digit code"
+              placeholderTextColor={theme.textMuted}
+              value={code}
+              onChangeText={setCode}
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            <PrimaryButton title={busy ? t('authWait') : t('authVerify')} onPress={doVerify2FA} style={{ marginTop: 16 }} />
+          </View>
+        ) : mode.startsWith('forgot') ? (
+          <View style={styles.auth}>{renderForgot()}</View>
+        ) : mode === 'signup' ? (
+          <View style={styles.auth}>
+            <Image source={PEEKABOO} style={styles.logoImg} />
+            <Text style={styles.title}>{t('createTitle')}</Text>
+            <Text style={styles.subCenter}>{t('createSub')}</Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>{t('displayName')}</Text>
+              <TextInput style={styles.input} placeholder="Sayed Hasan" placeholderTextColor={theme.textMuted} value={name} onChangeText={setName} />
             </View>
-          ) : forgotStep > 0 ? (
-            renderForgot()
-          ) : (
-            <View>
-              <View style={styles.tabs}>
-                <TouchableOpacity style={[styles.tab, tab === 'login' && styles.tabActive]} activeOpacity={0.85} onPress={() => setTab('login')}>
-                  <Text style={styles.tabText}>{t('authLogin')}</Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>{t('username')}</Text>
+              <TextInput
+                style={styles.input}
+                placeholder={t('usernamePh')}
+                placeholderTextColor={theme.textMuted}
+                value={username}
+                onChangeText={onUsernameChange}
+                autoCapitalize="none"
+              />
+              {hint ? <Text style={[styles.check, { color: hint.bad ? theme.danger : theme.success }]}>{hint.text}</Text> : null}
+              {sugg.map((s) => (
+                <TouchableOpacity key={s} activeOpacity={0.85} onPress={() => onUsernameChange(s)}>
+                  <Text style={styles.sugg}>Try @{s}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.tab, tab === 'signup' && styles.tabActive]} activeOpacity={0.85} onPress={() => setTab('signup')}>
-                  <Text style={styles.tabText}>{t('authSignup')}</Text>
-                </TouchableOpacity>
-              </View>
-
-              {tab === 'login' ? (
-                <View>
-                  <Text style={styles.heading}>{t('authWelcome')}</Text>
-                  <Text style={styles.sub}>{t('authWelcomeSub')}</Text>
-                  <Text style={styles.label}>{t('authIdentifier')}</Text>
-                  <TextInput style={styles.input} placeholder="e.g. golpo.reader" placeholderTextColor={theme.textMuted} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" />
-                  <Text style={styles.label}>{t('authPassword')}</Text>
-                  <View style={styles.passRow}>
-                    <TextInput style={[styles.input, { flex: 1 }]} placeholder="Your password" placeholderTextColor={theme.textMuted} value={password} onChangeText={setPassword} secureTextEntry={!showPass} />
-                    <TouchableOpacity activeOpacity={0.85} onPress={() => setShowPass(!showPass)}><Text style={styles.show}>{showPass ? 'Hide' : 'Show'}</Text></TouchableOpacity>
-                  </View>
-                  <View style={styles.row}>
-                    <View style={styles.row}><Text style={styles.small}>{t('authRemember')}</Text><Switch value={rememberMe} onValueChange={setRememberMe} /></View>
-                    <TouchableOpacity activeOpacity={0.85} onPress={() => { setResetEmail(identifier.includes('@') ? identifier : ''); setForgotStep(1); }}>
-                      <Text style={styles.link}>{t('authForgot')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <PrimaryButton title={busy ? t('authWait') : t('authLogin')} onPress={doLogin} />
-                  <GlassButton title={t('authDemo')} onPress={doDemoLogin} style={{ marginTop: 10 }} />
-                </View>
-              ) : (
-                <View>
-                  <Text style={styles.heading}>{t('authCreate')}</Text>
-                  <Text style={styles.sub}>{t('authCreateSub')}</Text>
-                  <Text style={styles.label}>{t('authName')}</Text>
-                  <TextInput style={styles.input} placeholder="Your name" placeholderTextColor={theme.textMuted} value={name} onChangeText={setName} />
-                  <Text style={styles.label}>{t('authUsername')}</Text>
-                  <TextInput style={styles.input} placeholder="e.g. riya.reads" placeholderTextColor={theme.textMuted} value={username} onChangeText={onUsernameChange} autoCapitalize="none" />
-                  {hint ? <Text style={[styles.check, { color: hint.color }]}>{hint.text}</Text> : null}
-                  {sugg.map((s) => (
-                    <TouchableOpacity key={s} activeOpacity={0.85} onPress={() => onUsernameChange(s)}><Text style={styles.sugg}>Try @{s}</Text></TouchableOpacity>
-                  ))}
-                  <Text style={styles.label}>{t('authEmail')}</Text>
-                  <TextInput style={styles.input} placeholder="Email or phone" placeholderTextColor={theme.textMuted} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-                  <Text style={styles.label}>{t('authPassword')}</Text>
-                  <TextInput style={styles.input} placeholder="At least 6 characters" placeholderTextColor={theme.textMuted} value={password} onChangeText={setPassword} secureTextEntry={!showPass} />
-                  <PrimaryButton title={busy ? t('authWait') : t('authCreateBtn')} onPress={doSignUp} style={{ marginTop: 16 }} />
-                </View>
-              )}
+              ))}
             </View>
-          )}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </GlassCard>
-        <Text style={styles.foot}>Golpoverse · Design demo · Sample data</Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>{t('email')}</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="you@email.com"
+                placeholderTextColor={theme.textMuted}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+            {passField(t('passLabel'), password, setPassword, showPass, setShowPass)}
+            <PrimaryButton title={busy ? t('authWait') : t('signup')} onPress={doSignUp} style={{ marginTop: 6 }} />
+            <Text style={styles.switchline}>
+              {t('haveAccount')}{' '}
+              <Text style={styles.switchLink} onPress={goLogin}>{t('login')}</Text>
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.auth}>
+            <Image source={PEEKABOO} style={styles.logoImg} />
+            <Text style={styles.title}>{t('welcome')}</Text>
+            <Text style={styles.subCenter}>{t('welcomeSub')}</Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>{t('userLabel')}</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="sayedhasan"
+                placeholderTextColor={theme.textMuted}
+                value={identifier}
+                onChangeText={setIdentifier}
+                autoCapitalize="none"
+              />
+            </View>
+            {passField(t('passLabel'), password, setPassword, showPass, setShowPass)}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => { setResetEmail(identifier.includes('@') ? identifier : ''); setError(''); setMode('forgot1'); }}
+              style={styles.forgotBtn}
+            >
+              <Text style={styles.forgotText}>{t('forgot')}</Text>
+            </TouchableOpacity>
+            <PrimaryButton title={busy ? t('authWait') : t('login')} onPress={doLogin} />
+            <Text style={styles.switchline}>
+              {t('newHere')}{' '}
+              <Text style={styles.switchLink} onPress={goSignup}>{t('createAccount')}</Text>
+            </Text>
+          </View>
+        )}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -285,32 +379,68 @@ export default function AuthScreen() {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 20, paddingBottom: 60, alignItems: 'center' },
-  logoImg: { width: 92, height: 92, borderRadius: 24, marginTop: 30 },
-  title: { color: theme.text, fontSize: 34, fontWeight: '900', marginTop: 12 },
-  tagline: { color: theme.textMuted, fontSize: 15, marginBottom: 20 },
-  card: { width: '100%' },
-  tabs: { flexDirection: 'row', backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 999, padding: 4, marginBottom: 18 },
-  tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 999 },
-  tabActive: { backgroundColor: theme.pillActive },
-  tabText: { color: theme.text, fontWeight: '700' },
-  heading: { color: theme.text, fontSize: 22, fontWeight: '800' },
+  content: { padding: 20, paddingBottom: 60 },
+  auth: { width: '100%' },
+  logoImg: { width: 92, height: 92, borderRadius: 27, marginTop: 26, marginBottom: 15, alignSelf: 'center' },
+  title: { color: theme.text, fontSize: 25, fontWeight: '700', textAlign: 'center' },
+  subCenter: { color: theme.textMuted, fontSize: 13.5, fontWeight: '500', textAlign: 'center', marginTop: 6, marginBottom: 26 },
+  heading: { color: theme.text, fontSize: 22, fontWeight: '800', marginTop: 12 },
   sub: { color: theme.textMuted, marginTop: 6, marginBottom: 14, lineHeight: 20 },
-  label: { color: theme.text, fontWeight: '700', marginTop: 12, marginBottom: 6 },
-  input: { backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 16, padding: 13, color: theme.text, fontSize: 15 },
-  passRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  show: { color: theme.pale, fontWeight: '700' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 12 },
-  small: { color: theme.text, marginRight: 8 },
-  link: { color: theme.pale, textDecorationLine: 'underline' },
-  check: { marginTop: 6, fontWeight: '700' },
-  sugg: { color: theme.gold, marginTop: 4 },
-  error: { color: theme.danger, marginTop: 12, textAlign: 'center' },
-  foot: { color: theme.textMuted, marginTop: 18, fontSize: 12 },
-  progress: { flexDirection: 'row', gap: 6, marginBottom: 18 },
+  field: { marginBottom: 13 },
+  label: { color: theme.text, fontSize: 12.5, fontWeight: '600', marginLeft: 4, marginBottom: 7 },
+  inwrap: { position: 'relative' },
+  input: {
+    backgroundColor: theme.glass,
+    borderWidth: 1,
+    borderColor: theme.rim,
+    borderRadius: 16,
+    padding: 13,
+    paddingRight: 58,
+    color: theme.text,
+    fontSize: 15,
+    height: 53,
+  },
+  eye: {
+    position: 'absolute',
+    right: 7,
+    top: 7,
+    height: 39,
+    minWidth: 46,
+    borderRadius: 12,
+    backgroundColor: theme.glassStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  eyeText: { color: theme.text, fontSize: 12, fontWeight: '700' },
+  check: { marginTop: 7, marginLeft: 4, fontWeight: '600', fontSize: 12.5, minHeight: 16 },
+  sugg: { color: theme.gold, marginTop: 4, marginLeft: 4 },
+  forgotBtn: { alignSelf: 'flex-end', marginBottom: 16, padding: 9 },
+  forgotText: { color: theme.gold, fontSize: 13.5, fontWeight: '700' },
+  switchline: { textAlign: 'center', fontSize: 13.5, color: theme.textMuted, fontWeight: '500', marginTop: 18 },
+  switchLink: { color: theme.gold, fontWeight: '700' },
+  error: { color: theme.danger, marginTop: 12, textAlign: 'center', fontWeight: '600' },
+  progress: { flexDirection: 'row', gap: 6, marginVertical: 18 },
   progressSeg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.rim },
   progressSegOn: { backgroundColor: theme.gold },
-  emailLine: { color: theme.text, fontWeight: '800', fontSize: 16, marginTop: 4 },
-  note: { color: theme.textMuted, lineHeight: 20, marginTop: 12 },
-  centerBtn: { alignItems: 'center', marginTop: 14 },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
+  backBtn: { width: 41, height: 41, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  backArrow: { fontSize: 22, fontWeight: '700', lineHeight: 24 },
+  backLogo: { width: 28, height: 28, borderRadius: 10 },
+  backTitle: { fontSize: 20, fontWeight: '700', color: theme.text },
+  bigIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(87,201,138,0.13)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(87,201,138,0.38)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginVertical: 18,
+  },
+  centerH: { textAlign: 'center', fontSize: 21, fontWeight: '700', color: theme.text },
+  centerSub: { textAlign: 'center', color: theme.textMuted, fontSize: 13.5, fontWeight: '500', lineHeight: 22, marginTop: 8, marginHorizontal: 6, marginBottom: 22 },
+  emailBold: { color: theme.text, fontWeight: '700' },
 });

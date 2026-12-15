@@ -1,136 +1,113 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Modal, Switch } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { COIN_PACKS } from '../data/coinPacks';
-import { DEMO_STORIES } from '../data/stories';
-import { searchUsers } from '../data/users';
-import { GlassCard, GlassButton, PrimaryButton } from '../components/Glass';
+import { isKnownGiftUser, normalizeGiftQuery } from '../data/users';
+import { GlassCard } from '../components/Glass';
 import { CoinPackCard } from '../components/CoinPackCard';
-import { Coin, ChevronRightIcon } from '../components/Icon';
-import { buyCoins } from '../utils/billing';
+import { Coin, HistoryIcon, ChevronRightIcon } from '../components/Icon';
+import AppHeader from '../components/AppHeader';
 
-// Premium: wallet hero, gift toggle with receiver search, all 17 coin
-// packs. Tap a pack to select it, then the gold CTA buys it — the
-// demo's pattern (no per-card Buy button). Gift purchase does NOT add
-// to your own balance and writes a gift-out record; a normal purchase
-// adds the coins and writes a purchase record. Demo mode shows a
-// realistic Google Play sheet; real billing is wired later.
-// Build #9: theme-aware, Coin in the active style.
+// Premium — exact match with the fixed UI demo: header, hero (56px coin,
+// "Buy Coins", "Balance: N Coins · 1 Coin = $0.01"), gift toggle with
+// live receiver check, all 17 packs (POPULAR 501, BEST VALUE 10000),
+// gold CTA that buys IMMEDIATELY with a toast (no confirmation sheet),
+// pay note, "Purchase history" row → Coin History. NO Premium Books.
 export default function PremiumScreen({ navigation }) {
   const { user, t, theme, settings, recordPurchase, recordGiftOut, showToast } = useApp();
   const insets = useSafeAreaInsets();
   const styles = makeStyles(theme);
   const [giftOn, setGiftOn] = useState(false);
   const [giftQuery, setGiftQuery] = useState('');
-  const [giftTo, setGiftTo] = useState(null);
   const [selected, setSelected] = useState(COIN_PACKS.find((p) => p.coins === 501) || COIN_PACKS[0]);
-  const [sheet, setSheet] = useState(null); // pack being bought
-  const [msg, setMsg] = useState('');
 
-  const giftResults = giftOn ? searchUsers(giftQuery) : [];
-  const giftNotFound = giftOn && giftQuery.trim().length >= 2 && giftResults.length === 0;
+  const giftName = normalizeGiftQuery(giftQuery);
+  const giftKnown = giftOn && giftName.length > 0 && isKnownGiftUser(giftQuery);
+  const giftUnknown = giftOn && giftName.length > 0 && !giftKnown;
 
-  const openSheet = () => {
-    if (giftOn && !giftTo) { setMsg(t('giftFirst')); return; }
-    setMsg('');
-    setSheet(selected);
-  };
-
-  const confirmBuy = async () => {
-    if (!sheet) return;
-    const r = await buyCoins(sheet, { giftTo: giftOn ? giftTo : null });
-    if (!r.ok) { setMsg('Something went wrong — try again.'); setSheet(null); return; }
+  const buyNow = () => {
     if (giftOn) {
-      recordGiftOut(sheet, giftTo);
-      setMsg(`Gift sent! ${r.coins} Coins sent to @${giftTo.username}.`);
-      showToast(t('giftSent') || 'Gift sent!');
-    } else {
-      recordPurchase(sheet);
-      setMsg(`${r.coins} Coins added to your account.`);
+      if (!giftKnown) { showToast(t('giftFirst')); return; }
+      recordGiftOut(selected, { username: giftName });
+      showToast(`${selected.coins.toLocaleString()} ${t('coinsWord')} ${t('gifted')} @${giftName}`);
+      return;
     }
-    setSheet(null);
+    recordPurchase(selected);
+    showToast(`${selected.coins.toLocaleString()} ${t('coinsWord')} ${t('coinsAdded')}`);
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
-      <Text style={styles.title}>{t('premTitle')}</Text>
-      <Text style={styles.sub}>{t('premSub')}</Text>
+    <ScrollView
+      style={styles.wrap}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+    >
+      <AppHeader navigation={navigation} />
 
-      <GlassCard style={styles.hero}>
-        <Coin size={44} styleKey={settings.coinStyle} />
-        <Text style={styles.balance}>{user?.coins ?? 250} {t('premCoins')}</Text>
-        <Text style={styles.meta}>{t('premCoinNote')}</Text>
-        <Text style={styles.meta}>{t('premCoinRate')}</Text>
-      </GlassCard>
+      <View style={styles.hero}>
+        <Coin size={56} styleKey={settings.coinStyle} />
+        <Text style={styles.heroTitle}>{t('buyCoins')}</Text>
+        <Text style={styles.heroSub}>
+          {t('balance')}: <Text style={styles.heroCoins}>{user?.coins ?? 250}</Text> {t('coinsWord')} · 1 Coin = $0.01
+        </Text>
+      </View>
 
-      <View style={styles.giftRow}>
-        <View><Text style={styles.giftTitle}>{t('premGift')}</Text><Text style={styles.meta}>{t('premGiftSub')}</Text></View>
-        <Switch value={giftOn} onValueChange={(v) => { setGiftOn(v); setGiftTo(null); setGiftQuery(''); }} />
+      <View style={styles.toggle}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.toggleTitle}>{t('gift')}</Text>
+          <Text style={styles.toggleSub}>{giftOn ? t('giftRecv') : t('giftOwn')}</Text>
+        </View>
+        <Switch
+          value={giftOn}
+          onValueChange={(v) => { setGiftOn(v); setGiftQuery(''); }}
+        />
       </View>
 
       {giftOn ? (
-        <GlassCard>
-          <Text style={styles.giftTitle}>{t('premGiftTitle')}</Text>
-          <Text style={styles.meta}>{t('premGiftHint')}</Text>
-          <TextInput style={styles.input} placeholder="e.g. riya.reads" placeholderTextColor={theme.textMuted} value={giftQuery} onChangeText={(v) => { setGiftQuery(v); setGiftTo(null); }} autoCapitalize="none" />
-          {giftResults.map((u) => (
-            <TouchableOpacity key={u.username} activeOpacity={0.85} style={styles.userRow} onPress={() => setGiftTo(u)}>
-              <View style={styles.userAvatar}><Text style={styles.userAvatarText}>{u.name.charAt(0)}</Text></View>
-              <View><Text style={styles.userName}>{u.name}{u.verified ? ' ✓' : ''}</Text><Text style={styles.meta}>@{u.username}</Text></View>
-              {giftTo?.username === u.username ? <Text style={styles.selected}>✓ Selected</Text> : null}
-            </TouchableOpacity>
-          ))}
-          {giftNotFound ? <Text style={styles.notFound}>{t('giftNotFound')}</Text> : null}
-          {giftTo ? <Text style={styles.selectedLine}>{t('giftFound')} @{giftTo.username} ({giftTo.name})</Text> : null}
-        </GlassCard>
+        <View style={styles.field}>
+          <Text style={styles.label}>{t('receiver')}</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="@username"
+            placeholderTextColor={theme.textMuted}
+            value={giftQuery}
+            onChangeText={setGiftQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          {giftKnown ? (
+            <Text style={[styles.hint, styles.hintOk]}>✓ @{giftName} — {t('giftFound')}</Text>
+          ) : giftUnknown ? (
+            <Text style={[styles.hint, styles.hintBad]}>{t('giftNotFound')}</Text>
+          ) : null}
+        </View>
       ) : null}
 
-      <Text style={styles.section}>{t('premPacks')}</Text>
       <View style={styles.grid}>
         {COIN_PACKS.map((p) => (
           <CoinPackCard key={p.coins} pack={p} selected={selected?.coins === p.coins} onSelect={() => setSelected(p)} />
         ))}
       </View>
 
-      <TouchableOpacity activeOpacity={0.85} onPress={openSheet} style={styles.cta}>
+      <TouchableOpacity activeOpacity={0.85} onPress={buyNow} style={styles.cta}>
         <Text style={styles.ctaText}>
-          {giftOn && giftTo
-            ? `Send ${selected.coins} Coins to @${giftTo.username}`
-            : `Buy ${selected.coins} Coins · $${selected.price.toFixed(2)}`}
+          {giftOn && giftKnown
+            ? `${t('buy')} ${selected.coins.toLocaleString()} ${t('coinsWord')} · $${selected.price.toFixed(2)}`
+            : `${t('buy')} ${selected.coins.toLocaleString()} ${t('coinsWord')} · $${selected.price.toFixed(2)}`}
         </Text>
       </TouchableOpacity>
-      {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+      <Text style={styles.payNote}>{t('payNote')}</Text>
 
       <GlassCard style={{ marginTop: 16 }}>
-        <TouchableOpacity activeOpacity={0.85} style={styles.historyRow} onPress={() => navigation.navigate('Wallet')}>
-          <Text style={styles.historyLabel}>{t('purchaseHistory')}</Text>
+        <TouchableOpacity activeOpacity={0.85} style={styles.historyRow} onPress={() => navigation.navigate('CoinHistory')}>
+          <HistoryIcon size={20} color={theme.text} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.historyLabel}>{t('purchaseHistory')}</Text>
+            <Text style={styles.historySub}>{t('coinHistorySub')}</Text>
+          </View>
           <ChevronRightIcon size={20} color={theme.textMuted} />
         </TouchableOpacity>
       </GlassCard>
-
-      <Text style={styles.section}>{t('premBooks')}</Text>
-      {DEMO_STORIES.slice(0, 3).map((s) => (
-        <GlassCard key={s.id} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })}>
-          <Text style={styles.bookTitle}>{s.title}</Text>
-          <Text style={styles.meta}>{s.author} · ★ {s.rating} · {s.unlockCoins} Coins · {s.unlockDays} days · ${s.priceUsd} forever</Text>
-          <GlassButton title={t('premUnlock')} gold style={{ marginTop: 10 }} onPress={() => navigation.navigate('StoryDetail', { story: s })} />
-        </GlassCard>
-      ))}
-      <Text style={styles.meta}>{t('premBenefits')}</Text>
-
-      <Modal visible={!!sheet} animationType="slide" transparent>
-        <View style={styles.sheetWrap}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Google Play</Text>
-            <Text style={styles.meta}>Golpoverse · {sheet?.coins} Coins · ${sheet?.price.toFixed(2)}</Text>
-            {giftOn && giftTo ? <Text style={styles.meta}>Gift to @{giftTo.username} ({giftTo.name})</Text> : <Text style={styles.meta}>This purchase goes to your own account.</Text>}
-            <Text style={styles.demoNote}>Demo mode — real Google Play Billing is wired after Play Console registration. No real money is charged here.</Text>
-            <PrimaryButton title={giftOn ? 'Send gift' : 'Buy now'} onPress={confirmBuy} />
-            <GlassButton title="Cancel" style={{ marginTop: 10 }} onPress={() => setSheet(null)} />
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }
@@ -138,39 +115,50 @@ export default function PremiumScreen({ navigation }) {
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 18, paddingBottom: 120 },
-  title: { color: theme.text, fontSize: 28, fontWeight: '900' },
-  sub: { color: theme.textMuted, marginTop: 4 },
-  hero: { alignItems: 'center', marginTop: 14 },
-  balance: { color: theme.text, fontSize: 30, fontWeight: '900', marginTop: 8 },
-  meta: { color: theme.textMuted, marginTop: 6, lineHeight: 19 },
-  giftRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
-  giftTitle: { color: theme.text, fontSize: 17, fontWeight: '800' },
-  input: { backgroundColor: theme.glass, borderWidth: 1, borderColor: theme.rim, borderRadius: 16, padding: 13, color: theme.text, marginTop: 12 },
-  userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.rim },
-  userAvatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.rim, alignItems: 'center', justifyContent: 'center' },
-  userAvatarText: { color: theme.text, fontWeight: '800', fontSize: 18 },
-  userName: { color: theme.text, fontWeight: '700' },
-  selected: { color: theme.success, fontWeight: '800', marginLeft: 'auto' },
-  selectedLine: { color: theme.success, fontWeight: '700', marginTop: 10 },
-  notFound: { color: theme.text, backgroundColor: 'rgba(232,160,160,0.25)', borderRadius: 12, padding: 12, marginTop: 12, fontWeight: '700' },
-  section: { color: theme.text, fontSize: 19, fontWeight: '800', marginTop: 22, marginBottom: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  hero: { alignItems: 'center', marginTop: 22, marginBottom: 4 },
+  heroTitle: { color: theme.text, fontSize: 23, fontWeight: '700', marginTop: 10 },
+  heroSub: { color: theme.textMuted, fontSize: 13, fontWeight: '500', marginTop: 4 },
+  heroCoins: { color: theme.gold, fontWeight: '700' },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: theme.glass,
+    borderWidth: 1,
+    borderColor: theme.rim,
+    borderRadius: 19,
+    padding: 14,
+    marginTop: 16,
+  },
+  toggleTitle: { color: theme.text, fontSize: 14.5, fontWeight: '600' },
+  toggleSub: { color: theme.textMuted, fontSize: 12, fontWeight: '500', marginTop: 2 },
+  field: { marginTop: 14 },
+  label: { color: theme.text, fontSize: 12.5, fontWeight: '600', marginLeft: 4, marginBottom: 7 },
+  input: {
+    backgroundColor: theme.glass,
+    borderWidth: 1,
+    borderColor: theme.rim,
+    borderRadius: 16,
+    padding: 13,
+    color: theme.text,
+    fontSize: 15,
+  },
+  hint: { fontSize: 12.5, fontWeight: '600', marginTop: 7, marginLeft: 4, minHeight: 16 },
+  hintOk: { color: theme.success },
+  hintBad: { color: theme.danger },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 8 },
   cta: {
-    backgroundColor: '#D8BE7E',
+    backgroundColor: '#C4DCBF',
     borderRadius: 17,
     height: 55,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
+    marginTop: 18,
     paddingHorizontal: 16,
   },
-  ctaText: { color: '#0D2B1A', fontWeight: '800', fontSize: 17 },
-  msg: { color: theme.gold, marginTop: 12, lineHeight: 20 },
-  historyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  historyLabel: { color: theme.text, fontWeight: '700', fontSize: 16 },
-  bookTitle: { color: theme.text, fontSize: 16, fontWeight: '700' },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { backgroundColor: theme.bgDeep, borderWidth: 1, borderColor: theme.rim, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20 },
-  sheetTitle: { color: theme.text, fontSize: 19, fontWeight: '800' },
-  demoNote: { color: theme.textMuted, marginVertical: 12, lineHeight: 19 },
+  ctaText: { color: '#2F4F38', fontWeight: '800', fontSize: 16 },
+  payNote: { textAlign: 'center', color: theme.textMuted, fontSize: 12, fontWeight: '500', marginTop: 12 },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  historyLabel: { color: theme.text, fontWeight: '700', fontSize: 15 },
+  historySub: { color: theme.textMuted, fontSize: 12, marginTop: 2 },
 });

@@ -66,13 +66,14 @@ export default function EditProfileScreen({ navigation }) {
 
   const usernameHint = () => {
     if (!usernameChanged) return null;
+    const v = username.trim();
     if (usernameCheck.state === 'available') {
       if (remoteState === 'checking') return { text: t('checking'), color: theme.textMuted };
-      if (remoteState === 'taken') return { text: '✕ This username is already taken.', color: theme.danger };
-      return { text: '✓ This username is available.', color: theme.success };
+      if (remoteState === 'taken') return { text: `@${v} ${t('taken')} @${v}.reads`, color: theme.danger };
+      return { text: `@${v} ${t('available')}`, color: theme.success };
     }
-    if (usernameCheck.state === 'taken') return { text: `✕ ${usernameCheck.message}`, color: theme.danger };
-    if (usernameCheck.state === 'invalid') return { text: usernameCheck.message, color: theme.danger };
+    if (usernameCheck.state === 'taken') return { text: `@${v} ${t('taken')} @${v}.reads`, color: theme.danger };
+    if (usernameCheck.state === 'invalid') return { text: t('usernameRule'), color: theme.danger };
     return null;
   };
   const hint = usernameHint();
@@ -80,8 +81,12 @@ export default function EditProfileScreen({ navigation }) {
   const save = async () => {
     if (!name.trim()) { setError(t('nameEmpty')); return; }
     if (usernameChanged) {
-      if (usernameCheck.state !== 'available') { setError(usernameCheck.message || 'Choose an available username.'); return; }
-      if (remoteState === 'taken') { setError('This username is already taken.'); return; }
+      const v = username.trim();
+      if (usernameCheck.state !== 'available') {
+        setError(usernameCheck.state === 'taken' ? `@${v} ${t('taken')} @${v}.reads` : t('usernameRule'));
+        return;
+      }
+      if (remoteState === 'taken') { setError(`@${v} ${t('taken')} @${v}.reads`); return; }
       if (remoteState === 'checking') { setError(t('checking')); return; }
     }
     setError('');
@@ -138,7 +143,7 @@ export default function EditProfileScreen({ navigation }) {
         <GlassCard style={{ marginTop: 16 }}>
           <Text style={styles.label}>{t('displayName')}</Text>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholderTextColor={theme.textMuted} />
-          <Text style={styles.label}>{t('authUsername')}</Text>
+          <Text style={styles.label}>{t('username')}</Text>
           <TextInput style={styles.input} value={username} onChangeText={onUsernameChange} autoCapitalize="none" placeholderTextColor={theme.textMuted} placeholder={t('usernamePh')} />
           {hint ? <Text style={[styles.check, { color: hint.color }]}>{hint.text}</Text> : null}
           {sugg.map((s) => (

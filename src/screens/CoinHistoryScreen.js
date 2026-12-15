@@ -8,7 +8,7 @@ import { Coin, GiftIcon, BookIcon } from '../components/Icon';
 // Coin History: every coin movement with TRX/GFT id and date, filters
 // All / Purchases / Gifts / Spent, and live totals.
 const FILTERS = [
-  { id: 'all', key: 'fAll' },
+  { id: 'all', key: 'all' },
   { id: 'purchase', key: 'fPurchases' },
   { id: 'gift', key: 'fGifts' },
   { id: 'spent', key: 'fSpent' },
@@ -36,7 +36,7 @@ export default function CoinHistoryScreen({ navigation }) {
 
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
-      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.goBack()}>
+      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Home')}>
         <Text style={styles.back}>‹ {t('commonBack')}</Text>
       </TouchableOpacity>
       <Text style={styles.title}>{t('coinHistory')}</Text>

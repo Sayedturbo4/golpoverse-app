@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Switch, Alert, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Switch, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../context/AppContext';
-import { LIBRARY_STORIES } from '../data/stories';
 import { coverColors } from '../data/covers';
 import { BADGES } from '../data/badges';
 import { platformById, socialDisplay } from '../utils/socialLinks';
@@ -27,19 +25,10 @@ export default function ProfileScreen({ navigation }) {
   const styles = makeStyles(theme);
   const [coverPicker, setCoverPicker] = useState(false);
 
-  const pickPhoto = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert('Permission needed', 'Allow photo access to change your profile photo.'); return; }
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-    if (!res.canceled && res.assets?.[0]?.uri) {
-      updateProfile({ photo: res.assets[0].uri });
-      showToast(t('profileUpdated'));
-    }
-  };
-
   const equipped = user?.badges ? BADGES.filter((b) => user.badges[b.id]?.equipped) : [];
   const cover = coverColors(user?.cover);
-  const unlockedCount = Object.keys(unlocks || {}).length;
+  // Demo: 3 unlocked by default + any new unlocks.
+  const unlockedCount = 3 + Object.keys(unlocks || {}).length;
   const isPublic = user?.aboutPublic !== false;
 
   const openLink = async (url) => {
@@ -84,14 +73,17 @@ export default function ProfileScreen({ navigation }) {
 
       {/* Avatar overlapping the cover */}
       <View style={styles.avatarRow}>
-        <TouchableOpacity activeOpacity={0.85} onPress={pickPhoto} style={styles.avatarWrap}>
+        <View style={styles.avatarWrap}>
           {user?.photo ? (
             <Image source={{ uri: user.photo }} style={styles.avatarImg} />
           ) : (
             <Text style={styles.avatarText}>{(user?.name || 'G').charAt(0).toUpperCase()}</Text>
           )}
-          <View style={styles.camera}><CameraIcon size={15} color="#FFFFFF" /></View>
-        </TouchableOpacity>
+          {/* Demo: the avatar camera button is not built yet. */}
+          <TouchableOpacity activeOpacity={0.85} onPress={() => showToast(t('soon'))} style={styles.camera}>
+            <CameraIcon size={15} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.nameRow}>
@@ -123,9 +115,9 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.statNum}>{unlockedCount}</Text>
           <Text style={styles.statLabel}>Unlocked</Text>
         </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => showToast(t('comingSoon'))}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => showToast(t('soon'))}>
           <Text style={styles.statNum}>{chaptersRead}</Text>
-          <Text style={styles.statLabel}>Chapters read</Text>
+          <Text style={styles.statLabel}>{t('chaptersRead')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -134,9 +126,9 @@ export default function ProfileScreen({ navigation }) {
         <TouchableOpacity activeOpacity={0.85} style={styles.row} onPress={() => navigation.navigate('Library')}>
           <View style={styles.rowIcon}><BookIcon size={19} color={theme.text} /></View>
           <Text style={styles.rowLabel}>{t('myLibrary')}</Text>
-          <Text style={styles.rowRight}>{LIBRARY_STORIES.length} stories · {unlockedCount} unlocked</Text>
+          <Text style={styles.rowRight}>{t('myLibrarySub')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={[styles.row, styles.rowLast]} onPress={() => showToast(t('comingSoon'))}>
+        <TouchableOpacity activeOpacity={0.85} style={[styles.row, styles.rowLast]} onPress={() => showToast(t('soon'))}>
           <View style={styles.rowIcon}><DownloadIcon size={19} color={theme.text} /></View>
           <Text style={styles.rowLabel}>{t('downloads')}</Text>
           <Text style={styles.rowRight}>{t('downloadsSub')}</Text>

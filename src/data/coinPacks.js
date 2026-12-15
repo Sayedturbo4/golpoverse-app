@@ -1,6 +1,7 @@
 // 1 Coin = $0.01 — all 17 packs, exactly as approved.
-// Prices are in USD. Google Play Billing is wired in src/utils/billing.js
-// (demo mode shows a realistic Play sheet until real billing is connected).
+// Prices are in USD. Google Play Billing is still demo mode: purchases
+// add coins locally and write a Coin History record (see AppContext).
+// Real billing is wired after Play Console registration.
 export const COIN_RATE_USD = 0.01;
 
 export const COIN_PACKS = [

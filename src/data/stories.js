@@ -1,152 +1,57 @@
-// Demo stories only (4–5 for testing). UI is English; story content is
-// Bengali + English. Real stories come from Firestore (collection: stories)
-// once the admin panel / Firebase data is live.
-export const DEMO_STORIES = [
-  {
-    id: 'city-of-fog',
-    title: 'City of Fog',
-    titleBn: 'কুয়াশার শহর',
-    author: 'Ariful Islam',
-    genre: 'Thriller',
-    rating: 4.8,
-    reads: '39.1k',
-    minutes: 12,
-    chapters: 24,
-    unlockCoins: 50,
-    unlockDays: 7,
-    priceUsd: 2.99,
-    featured: true,
-    month: 'December 2026',
-    synopsis:
-      'In a city where someone disappears every time the fog falls, detective Neela has just seven days to find the truth.',
-    color: '#5B4A8A',
-  },
-  {
-    id: 'you-across-the-river',
-    title: "You Across the River",
-    titleBn: 'নদীর ওপারে তুমি',
-    author: 'Rahim Uddin',
-    genre: 'Romance',
-    rating: 4.9,
-    reads: '23k',
-    minutes: 12,
-    chapters: 24,
-    unlockCoins: 50,
-    unlockDays: 7,
-    priceUsd: 2.99,
-    featured: false,
-    month: 'December 2026',
-    synopsis:
-      'Two strangers meet under a full moon on a quiet riverbank and discover that some nights change everything.',
-    color: '#2E6B5E',
-  },
-  {
-    id: 'moonlight',
-    title: 'Moonlight',
-    titleBn: 'চাঁদের আলোয়',
-    author: 'Rahim Uddin',
-    genre: 'Romance',
-    rating: 4.8,
-    reads: '18k',
-    minutes: 7,
-    chapters: 18,
-    unlockCoins: 50,
-    unlockDays: 7,
-    priceUsd: 2.99,
-    featured: false,
-    month: 'December 2026',
-    synopsis: 'A quiet night, a full moon, and a letter that was never sent.',
-    color: '#4A5A9A',
-  },
-  {
-    id: 'the-lost-letter',
-    title: 'The Lost Letter',
-    titleBn: 'হারানো চিঠি',
-    author: 'Tania Akter',
-    genre: 'Mystery',
-    rating: 4.9,
-    reads: '21k',
-    minutes: 9,
-    chapters: 22,
-    unlockCoins: 50,
-    unlockDays: 7,
-    priceUsd: 2.99,
-    featured: false,
-    month: 'November 2026',
-    synopsis: 'A letter found in an old book leads to a house no one visits.',
-    color: '#8A5A3A',
-  },
-  {
-    id: 'mothers-prayer',
-    title: "Mother's Prayer",
-    titleBn: 'মায়ের দোয়া',
-    author: 'Saba Rahman',
-    genre: 'Family',
-    rating: 4.9,
-    reads: '31k',
-    minutes: 8,
-    chapters: 12,
-    unlockCoins: 50,
-    unlockDays: 7,
-    priceUsd: 2.99,
-    featured: false,
-    month: 'November 2026',
-    synopsis:
-      'A mother prays on her prayer mat every dawn, and a little girl named Saba quietly joins her.',
-    color: '#375534',
-  },
+// The 12 demo stories — exact match with the fixed UI demo.
+// Fields mirror the demo: id, t (title), a (author), g (genre), r
+// (rating), c (coin cost to unlock, 7 days), ch (chapters), c1/c2
+// (cover gradient), m (cover motif), free (Chapter 1 free), month
+// (12 = December, 11 = November, 10 = October 2026).
+export const STORIES = [
+  { id: 1, t: 'চাঁদের আলোয় শেষ ট্রেন', a: 'রাহাত হাসান', g: 'mystery', r: 4.9, c: 50, ch: 24, c1: '#1d4a72', c2: '#0d2742', m: 'moon', free: true, month: 12 },
+  { id: 2, t: 'নদীর ধারে ছোট্ট বাড়ি', a: 'মেহজাবিন আক্তার', g: 'romance', r: 4.8, c: 40, ch: 18, c1: '#b85f3a', c2: '#6b2d18', m: 'sun', month: 12 },
+  { id: 3, t: 'পুরান ঢাকার গলি', a: 'তানভীর রহমান', g: 'thriller', r: 4.9, c: 60, ch: 31, c1: '#403873', c2: '#1a1538', m: 'lamp', month: 12 },
+  { id: 4, t: 'বৃষ্টিভেজা বিকেল', a: 'সুমাইয়া নূর', g: 'romance', r: 4.7, c: 35, ch: 15, c1: '#247a74', c2: '#0f3f3c', m: 'rain', free: true, month: 12 },
+  { id: 5, t: 'The Last Lighthouse', a: 'Arif Chowdhury', g: 'adventure', r: 4.8, c: 55, ch: 27, c1: '#96671f', c2: '#4a2f0d', m: 'lamp', month: 11 },
+  { id: 6, t: 'হারানো চিঠি', a: 'ফারহানা ইসলাম', g: 'drama', r: 4.6, c: 30, ch: 12, c1: '#7a3560', c2: '#3d1830', m: 'moon', month: 11 },
+  { id: 7, t: 'মেঘের ওপারে গ্রাম', a: 'কবির হোসেন', g: 'fantasy', r: 4.9, c: 65, ch: 36, c1: '#26784a', c2: '#103d22', m: 'sun', month: 11 },
+  { id: 8, t: 'Midnight in Motijheel', a: 'Nusrat Jahan', g: 'thriller', r: 4.7, c: 45, ch: 21, c1: '#3d4c5e', c2: '#1a2430', m: 'rain', month: 11 },
+  { id: 9, t: 'শিউলি ফুলের গন্ধ', a: 'অনন্যা দাস', g: 'romance', r: 4.8, c: 38, ch: 16, c1: '#ad4a70', c2: '#571f3a', m: 'sun', free: true, month: 10 },
+  { id: 10, t: 'অন্ধকারের যাত্রী', a: 'রাহাত হাসান', g: 'horror', r: 4.6, c: 42, ch: 19, c1: '#2c2c3a', c2: '#0c0c14', m: 'moon', month: 10 },
+  { id: 11, t: 'কাগজের নৌকা', a: 'মেহজাবিন আক্তার', g: 'drama', r: 4.9, c: 33, ch: 14, c1: '#3578bd', c2: '#173f6b', m: 'rain', month: 10 },
+  { id: 12, t: "The Clockmaker's Secret", a: 'Arif Chowdhury', g: 'mystery', r: 4.8, c: 58, ch: 29, c1: '#6b5626', c2: '#33280f', m: 'lamp', month: 10 },
 ];
 
-// Library shows 27 stories in the demo (5 real demo stories + 22 sample
-// entries so the month groups / 3-column grid match the approved design).
-const SAMPLE_TITLES = [
-  ['The Haunted House', 'Saba Rahman', 'Horror', 4.7],
-  ['The River\'s Friend', 'Rahim Uddin', 'Drama', 4.9],
-  ['Little One', 'Olivia Chow', 'Fiction', 4.6],
-  ['The Silent Valley', 'Tanvir Hasan', 'Thriller', 4.6],
-  ['A Winter Promise', 'Nusrat Jahan', 'Romance', 4.8],
-  ['The Last Train', 'Shahriar Kabir', 'Mystery', 4.5],
-  ['Garden of Echoes', 'Mitu Roy', 'Drama', 4.7],
-  ['The Clockmaker', 'Ariful Islam', 'Fantasy', 4.8],
-  ['Rain on Tin Roofs', 'Saba Rahman', 'Family', 4.9],
-  ['The Seventh Door', 'Tanvir Hasan', 'Horror', 4.6],
-  ['Letters from Dhaka', 'Tania Akter', 'Romance', 4.7],
-  ['The Old Library', 'Rahim Uddin', 'Mystery', 4.8],
-  ['Songs of the River', 'Nusrat Jahan', 'Drama', 4.6],
-  ['The Star Weaver', 'Olivia Chow', 'Fantasy', 4.7],
-  ['A Cup of Rain', 'Mitu Roy', 'Family', 4.5],
-  ['The Hidden Garden', 'Shahriar Kabir', 'Thriller', 4.6],
-  ['Moon over the Village', 'Ariful Islam', 'Drama', 4.8],
-  ['The Paper Boat', 'Saba Rahman', 'Family', 4.9],
-  ['Whispers in the Dark', 'Tanvir Hasan', 'Horror', 4.5],
-  ['The Mango Tree', 'Tania Akter', 'Family', 4.7],
-  ['Clouds over Buriganga', 'Rahim Uddin', 'Drama', 4.6],
-  ['The Forgotten Song', 'Nusrat Jahan', 'Romance', 4.8],
-];
+// Back-compat aliases (same 12 stories, same shape as the old exports).
+export const DEMO_STORIES = STORIES;
+export const LIBRARY_STORIES = STORIES;
 
-export const LIBRARY_STORIES = [
-  ...DEMO_STORIES,
-  ...SAMPLE_TITLES.map(([title, author, genre, rating], i) => ({
-    id: `sample-${i + 1}`,
-    title,
-    titleBn: title,
-    author,
-    genre,
-    rating,
-    reads: `${(5 + i).toFixed(1)}k`,
-    minutes: 6 + (i % 8),
-    chapters: 10 + (i % 15),
-    unlockCoins: 50,
-    unlockDays: 7,
-    priceUsd: 2.99,
-    featured: false,
-    month: i < 3 ? 'December 2026' : i < 7 ? 'November 2026' : i < 14 ? 'October 2026' : 'September 2026',
-    synopsis: '',
-    color: ['#375534', '#5B4A8A', '#2E6B5E', '#8A5A3A', '#4A5A9A'][i % 5],
-    sample: true,
-  })),
+export function storyById(id) {
+  return STORIES.find((s) => s.id === id) || null;
+}
+
+// Demo chapter titles — Chapter N uses chTitles[min(N, 5) - 1].
+export const CHAPTER_TITLES_EN = ['Where it begins', 'The unknown passenger', 'The midnight signal', 'The lost ticket', 'The last station'];
+export const CHAPTER_TITLES_BN = ['শুরুটা যেখানে', 'অজানা যাত্রী', 'মাঝরাতের সিগন্যাল', 'হারানো টিকিট', 'শেষ স্টেশন'];
+
+export function chapterTitle(n, lang) {
+  const list = lang === 'Bengali' ? CHAPTER_TITLES_BN : CHAPTER_TITLES_EN;
+  return list[Math.min(n, 5) - 1];
+}
+
+// Demo synopsis — the same text for every story (viewDetail in the demo
+// renders t('syn') for all stories).
+export const SYNOPSIS_EN = 'When the last midnight train left the station, no one knew this journey would change a life. Moonlight, an empty carriage, and one unknown passenger — the story begins exactly where everyone thought it had ended.';
+export const SYNOPSIS_BN = 'মাঝরাতের শেষ ট্রেনটা যখন স্টেশন ছাড়ল, তখনো কেউ জানত না — এই যাত্রাটা কারো জীবন বদলে দেবে। চাঁদের আলো, ফাঁকা কামরা, আর একজন অজানা যাত্রী… গল্পটা শুরু হয় সেখান থেকেই, যেখানে সবাই ভেবেছিল সব শেষ।';
+
+export function synopsisFor(lang) {
+  return lang === 'Bengali' ? SYNOPSIS_BN : SYNOPSIS_EN;
+}
+
+// Reader text — the same 3 Bengali paragraphs for every chapter
+// (verbatim from the fixed UI demo).
+export const READER_PARAGRAPHS = [
+  'রাত তখন প্রায় বারোটা। স্টেশনের ঘড়িটা থেমে ছিল ঠিক এগারোটা ঊনষাটে — যেন সময় নিজেই অপেক্ষা করছিল কারো জন্য।',
+  'আরিফ প্ল্যাটফর্মে দাঁড়িয়ে চাঁদের দিকে তাকাল। শেষ ট্রেনটা আসার কথা ছিল আধঘণ্টা আগে। ঠিক তখনই দূরে শোনা গেল হুইসেলের শব্দ — কিন্তু ট্রেনটা এল উল্টো দিক থেকে, যেদিকে কোনো লাইনই নেই।',
+  'দরজা খুলতেই দেখা গেল, পুরো কামরা ফাঁকা। শুধু জানালার পাশের সিটে বসে আছে একজন — যার মুখটা হুবহু আরিফের নিজের মতো।',
 ];
 
 export function chapterText(story, chapter) {
-  return `Chapter ${chapter}\n\n${story.title} — ${story.synopsis}\n\n(This is demo text. Full chapter text comes from Firestore, collection "chapters", document "${story.id}/chapter-${chapter}".)`;
+  return READER_PARAGRAPHS.join('\n\n');
 }

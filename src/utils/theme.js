@@ -21,19 +21,20 @@ export const COLORS = {
   glass: 'rgba(255,255,255,0.08)',
   glassStrong: 'rgba(255,255,255,0.10)',
   rim: 'rgba(255,255,255,0.42)',
-  pillActive: 'rgba(188,230,172,0.40)',
+  pillActive: 'rgba(159,227,187,0.2)',
+  pillBorder: 'rgba(159,227,187,0.38)',
   danger: '#E8A0A0',
   success: '#9ED6A5',
   card: 'rgba(255,255,255,0.08)',
-  tabBar: 'rgba(13,43,26,0.55)',
+  tabBar: 'rgba(13,43,26,0.97)',
   toastBg: 'rgba(13,43,26,0.94)',
-  toastBorder: 'rgba(216,185,104,0.45)',
+  toastBorder: 'rgba(159,227,187,0.3)',
 };
 
 export const THEMES = {
   dark: { ...COLORS },
   light: {
-    bg: '#EFF3EA',
+    bg: '#F6F8F1',
     bgDeep: '#E7EFE3',
     green: '#375534',
     sage: '#6B9071',
@@ -45,13 +46,14 @@ export const THEMES = {
     glass: 'rgba(251,252,248,0.82)',
     glassStrong: 'rgba(251,252,248,0.95)',
     rim: 'rgba(105,135,112,0.25)',
-    pillActive: 'rgba(188,230,172,0.55)',
+    pillActive: 'rgba(160,195,160,0.28)',
+    pillBorder: 'rgba(120,160,125,0.32)',
     danger: '#B04A4A',
     success: '#2E7D4F',
     card: 'rgba(251,252,248,0.9)',
-    tabBar: 'rgba(251,252,248,0.9)',
+    tabBar: 'rgba(248,250,244,0.97)',
     toastBg: 'rgba(54,72,60,0.94)',
-    toastBorder: 'rgba(216,185,104,0.4)',
+    toastBorder: 'rgba(160,195,160,0.4)',
   },
 };
 
@@ -81,16 +83,16 @@ export const COIN_STYLES = {
 
 export const FONT_SIZES = { Small: 15, Medium: 18, Large: 21 };
 
-// Reader page themes — final demo values (00:07, 2026-12-15).
-// Light: soft green-tinted white; Dark: soft sage green (not black);
-// Old Book: deeper parchment. All paragraphs full contrast.
+// Reader page themes — final demo values. Keys are the readerMode
+// values ('light' | 'dark' | 'oldbook'). Light: soft green-tinted
+// white; Dark: soft sage green (not black); Old Book: deeper parchment.
 export const READER_THEMES = {
-  Light: { bg: '#e3e8d5', text: '#2b3a2e', muted: '#5c6e60' },
-  Dark: { bg: '#466552', text: '#f4f8f1', muted: '#c3d4c5' },
-  'Old Book': { bg: '#eadbb6', text: '#372a16', muted: '#6e5c38' },
+  light: { bg: '#e3e8d5', text: '#2b3a2e', muted: '#5c6e60' },
+  dark: { bg: '#466552', text: '#f4f8f1', muted: '#c3d4c5' },
+  oldbook: { bg: '#eadbb6', text: '#372a16', muted: '#6e5c38' },
 };
 
 // Reader text-size steps (A− / A+), default index 1 (16.5). Persisted.
 export const READER_SIZES = [15, 16.5, 18, 19.5];
 
-export const LANGUAGES = ['English', 'Bengali', 'Hindi', 'Urdu', 'Spanish', 'Arabic', 'French'];
+export const LANGUAGES = ['English', 'Bengali'];

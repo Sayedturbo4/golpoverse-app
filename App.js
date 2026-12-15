@@ -7,6 +7,10 @@ import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+// Load ONLY the SemiBold file directly — importing from the package
+// index would bundle all 9 Noto Serif Bengali weights (~2.2 MB).
+import NotoSerifBengali_600SemiBold from '@expo-google-fonts/noto-serif-bengali/600SemiBold/NotoSerifBengali_600SemiBold.ttf';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { navigationRef } from './src/utils/navRef';
 import NightScene from './src/components/NightScene';
@@ -36,11 +40,11 @@ const NavTheme = {
   colors: { ...DefaultTheme.colors, background: 'transparent', card: 'transparent' },
 };
 
-// Bottom nav: Home / Library / Premium only.
-// NOTE: do NOT use the built-in tabBarIcon slot for icon+label —
-// bottom-tabs renders icons inside a fixed 31x28 box (TabBarIcon.js),
-// which made the whole bar render empty on the phone. This custom tabBar
-// renders the three buttons directly, so icons + labels always show.
+// Bottom nav: Home / Library / Premium only. The demo shows the tab bar
+// on EVERY screen except Login / Signup / Forgot / Reader, so the bar is
+// a global overlay here (not the tab navigator's own bar): it stays
+// visible on StoryDetail, Profile, Settings, Wallet, Coin History and
+// Badges, and the highlight follows the last tab visited.
 // Icons are real SVG vectors (demo spec), never emoji.
 const TABS = [
   { name: 'Home', Icon: HomeIcon, labelKey: 'tabHome' },
@@ -48,9 +52,12 @@ const TABS = [
   { name: 'Premium', Icon: CrownIcon, labelKey: 'tabPremium' },
 ];
 
-function MainTabBar({ state, navigation }) {
+const TAB_NAMES = TABS.map((tb) => tb.name);
+
+function GlobalTabBar({ routeName, lastTab }) {
   const { t, theme } = useApp();
   const insets = useSafeAreaInsets();
+  const active = TAB_NAMES.includes(routeName) ? routeName : lastTab;
   return (
     <View
       style={[
@@ -58,17 +65,19 @@ function MainTabBar({ state, navigation }) {
         { bottom: Math.max(16, insets.bottom + 8), backgroundColor: theme.tabBar, borderColor: theme.rim },
       ]}
     >
-      {state.routes.map((route, index) => {
-        const focused = state.index === index;
-        const tab = TABS.find((tb) => tb.name === route.name) || TABS[0];
+      {TABS.map((tab) => {
+        const focused = active === tab.name;
         return (
           <TouchableOpacity
-            key={route.key}
-            style={[styles.tabPill, focused && { backgroundColor: theme.pillActive }]}
+            key={tab.name}
+            style={[
+              styles.tabPill,
+              focused && { backgroundColor: theme.pillActive, borderColor: theme.pillBorder, borderWidth: 1 },
+            ]}
             activeOpacity={0.85}
-            onPress={() => navigation.navigate(route.name)}
+            onPress={() => navigationRef.navigate(tab.name)}
           >
-            <tab.Icon size={22} color={focused ? theme.text : theme.textMuted} />
+            <tab.Icon size={21} color={focused ? theme.text : theme.textMuted} />
             <Text style={[styles.tabLabel, { color: focused ? theme.text : theme.textMuted }]}>{t(tab.labelKey)}</Text>
           </TouchableOpacity>
         );
@@ -79,7 +88,7 @@ function MainTabBar({ state, navigation }) {
 
 function MainTabs() {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <MainTabBar {...props} />}>
+    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={() => null}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Library" component={LibraryScreen} />
       <Tab.Screen name="Premium" component={PremiumScreen} />
@@ -134,9 +143,13 @@ function Root() {
   );
 }
 
+// Tab bar is hidden on Auth (login/signup/forgot) and Reader only.
+const NO_TAB_ROUTES = ['Auth', 'Reader'];
+
 function AppShell() {
-  const { theme, settings, setPendingResetCode, showToast, t } = useApp();
+  const { user, theme, settings, setPendingResetCode, showToast, t } = useApp();
   const [routeName, setRouteName] = useState('Home');
+  const [lastTab, setLastTab] = useState('Home');
   const isDark = settings.appTheme !== 'light';
 
   // Password-reset deep link: golpoverse://reset?mode=resetPassword&oobCode=…
@@ -159,6 +172,7 @@ function AppShell() {
   }, []);
 
   const toastBottom = routeName === 'Reader' ? 150 : 96;
+  const showTabs = !!user && !NO_TAB_ROUTES.includes(routeName);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bgDeep }}>
@@ -168,18 +182,36 @@ function AppShell() {
         theme={NavTheme}
         onStateChange={() => {
           const r = navigationRef.getCurrentRoute();
-          if (r?.name) setRouteName(r.name);
+          if (r?.name) {
+            setRouteName(r.name);
+            if (TAB_NAMES.includes(r.name)) setLastTab(r.name);
+          }
         }}
       >
         <Root />
       </NavigationContainer>
       <Drawer />
+      {showTabs ? <GlobalTabBar routeName={routeName} lastTab={lastTab} /> : null}
       <Toast bottom={toastBottom} />
     </View>
   );
 }
 
 export default function App() {
+  // Demo serif (Noto Serif Bengali) for story titles; the app renders
+  // once it is loaded so titles never flash in the fallback font.
+  const [fontsLoaded] = useFonts({ NotoSerifBengali_600SemiBold });
+  if (!fontsLoaded) {
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0D2B1A' }}>
+            <Text style={{ color: '#FFFFFF' }}>Golpoverse…</Text>
+          </View>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    );
+  }
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -198,15 +230,17 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    height: 68,
+    height: 64,
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
+    zIndex: 50,
   },
-  tabPill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 999 },
-  tabLabel: { fontSize: 11, fontWeight: '700', marginTop: 1 },
+  tabPill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 999, minHeight: 52 },
+  tabLabel: { fontSize: 11, fontWeight: '700', marginTop: 2 },
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 70 },
   toast: {
     maxWidth: '88%',
