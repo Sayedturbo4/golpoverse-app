@@ -75,7 +75,11 @@ function GlobalTabBar({ routeName, lastTab }) {
               focused && { backgroundColor: theme.pillActive, borderColor: theme.pillBorder, borderWidth: 1 },
             ]}
             activeOpacity={0.85}
-            onPress={() => navigationRef.navigate(tab.name)}
+            // Build #11 fix: navigate through the 'Main' stack screen —
+            // Home/Library/Premium live inside the MainTabs tab navigator,
+            // so a bare navigate(tab.name) does nothing from stack
+            // screens (Profile, Settings, ...). This works from everywhere.
+            onPress={() => navigationRef.navigate('Main', { screen: tab.name })}
           >
             <tab.Icon size={21} color={focused ? theme.text : theme.textMuted} />
             <Text style={[styles.tabLabel, { color: focused ? theme.text : theme.textMuted }]}>{t(tab.labelKey)}</Text>
@@ -150,7 +154,9 @@ function AppShell() {
   const { user, theme, settings, setPendingResetCode, showToast, t } = useApp();
   const [routeName, setRouteName] = useState('Home');
   const [lastTab, setLastTab] = useState('Home');
-  const isDark = settings.appTheme !== 'light';
+  // Night scene only in the Green (night-green) theme — White and the
+  // fully-dark theme have their own plain backgrounds.
+  const showNight = settings.appTheme === 'green';
 
   // Password-reset deep link: golpoverse://reset?mode=resetPassword&oobCode=…
   // Firebase Console → Authentication → Templates → Password reset →
@@ -176,7 +182,7 @@ function AppShell() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bgDeep }}>
-      {isDark ? <NightScene /> : null}
+      {showNight ? <NightScene /> : null}
       <NavigationContainer
         ref={navigationRef}
         theme={NavTheme}

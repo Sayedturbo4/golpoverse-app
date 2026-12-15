@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { GlassCard } from '../components/Glass';
-import { PencilIcon, AwardIcon, ChevronRightIcon, Coin, SunIcon, MoonIcon, MailIcon, ShieldIcon, BellIcon, SettingsIcon, GlobeIcon } from '../components/Icon';
+import { PencilIcon, AwardIcon, ChevronRightIcon, Coin, SunIcon, MoonIcon, LeafIcon, MailIcon, ShieldIcon, BellIcon, SettingsIcon, GlobeIcon } from '../components/Icon';
 
 // Settings — exact match with the fixed UI demo: back + logo + "Settings",
 // Edit profile + Badges, Theme (Dark/Light), Coin style (Sage/Pearl/Soft
@@ -32,7 +32,7 @@ export default function SettingsScreen({ navigation }) {
   const pickTheme = (name) => {
     if (settings.appTheme === name) return;
     setAppTheme(name);
-    showToast(name === 'dark' ? t('themeDarkSet') : t('themeLightSet'));
+    showToast(name === 'white' ? t('themeWhiteSet') : name === 'green' ? t('themeGreenSet') : t('themeDarkSet'));
   };
   const pickCoinStyle = (c) => {
     if (settings.coinStyle === c.id) return;
@@ -60,12 +60,12 @@ export default function SettingsScreen({ navigation }) {
   return (
     <ScrollView
       style={styles.wrap}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(172, insets.bottom + 152) }]}
     >
       <View style={styles.backRow}>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => navigation.navigate('Home')}
+          onPress={() => navigation.navigate('Main', { screen: 'Home' })}
           style={[styles.backBtn, { backgroundColor: theme.glass, borderColor: theme.rim }]}
         >
           <Text style={[styles.backArrow, { color: theme.text }]}>‹</Text>
@@ -88,7 +88,25 @@ export default function SettingsScreen({ navigation }) {
             <Text style={styles.meta}>{t('themeSub')}</Text>
           </View>
         </View>
-        <View style={styles.opts}>
+        <View style={styles.opts3}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => pickTheme('white')}
+            style={[styles.opt, settings.appTheme === 'white' && styles.optActive]}
+          >
+            <SunIcon size={21} color={theme.text} />
+            <Text style={styles.optText}>{t('whiteTheme')}</Text>
+            <Text style={styles.optSub}>{settings.appTheme === 'white' ? t('currentLang') : t('whiteThemeSub')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => pickTheme('green')}
+            style={[styles.opt, settings.appTheme === 'green' && styles.optActive]}
+          >
+            <LeafIcon size={21} color={theme.text} />
+            <Text style={styles.optText}>{t('greenTheme')}</Text>
+            <Text style={styles.optSub}>{settings.appTheme === 'green' ? t('currentLang') : t('greenThemeSub')}</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => pickTheme('dark')}
@@ -97,15 +115,6 @@ export default function SettingsScreen({ navigation }) {
             <MoonIcon size={21} color={theme.text} />
             <Text style={styles.optText}>{t('darkTheme')}</Text>
             <Text style={styles.optSub}>{settings.appTheme === 'dark' ? t('currentLang') : t('darkThemeSub')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => pickTheme('light')}
-            style={[styles.opt, settings.appTheme === 'light' && styles.optActive]}
-          >
-            <SunIcon size={21} color={theme.text} />
-            <Text style={styles.optText}>{t('lightTheme')}</Text>
-            <Text style={styles.optSub}>{settings.appTheme === 'light' ? t('currentLang') : t('lightThemeSub')}</Text>
           </TouchableOpacity>
         </View>
       </GlassCard>
@@ -182,7 +191,7 @@ export default function SettingsScreen({ navigation }) {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
+  content: { padding: 18, paddingBottom: 172 },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
   backBtn: { width: 41, height: 41, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   backArrow: { fontSize: 22, fontWeight: '700', lineHeight: 24 },

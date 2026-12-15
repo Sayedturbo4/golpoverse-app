@@ -11,8 +11,9 @@ import AppHeader from '../components/AppHeader';
 
 // Premium — exact match with the fixed UI demo: header, hero (56px coin,
 // "Buy Coins", "Balance: N Coins · 1 Coin = $0.01"), gift toggle with
-// live receiver check, all 17 packs (POPULAR 501, BEST VALUE 10000),
-// gold CTA that buys IMMEDIATELY with a toast (no confirmation sheet),
+// live receiver check, all 17 packs (POPULAR 501, BEST VALUE 10000)
+// each with its OWN Buy button that buys IMMEDIATELY with a toast (no
+// confirmation sheet, no selected-pack state, no bottom CTA),
 // pay note, "Purchase history" row → Coin History. NO Premium Books.
 export default function PremiumScreen({ navigation }) {
   const { user, t, theme, settings, recordPurchase, recordGiftOut, showToast } = useApp();
@@ -20,27 +21,28 @@ export default function PremiumScreen({ navigation }) {
   const styles = makeStyles(theme);
   const [giftOn, setGiftOn] = useState(false);
   const [giftQuery, setGiftQuery] = useState('');
-  const [selected, setSelected] = useState(COIN_PACKS.find((p) => p.coins === 501) || COIN_PACKS[0]);
 
   const giftName = normalizeGiftQuery(giftQuery);
   const giftKnown = giftOn && giftName.length > 0 && isKnownGiftUser(giftQuery);
   const giftUnknown = giftOn && giftName.length > 0 && !giftKnown;
 
-  const buyNow = () => {
+  // Buy THIS pack right now (demo billing): gift ON sends it to the
+  // receiver (balance unchanged), gift OFF adds it to the wallet.
+  const buyPack = (pack) => {
     if (giftOn) {
       if (!giftKnown) { showToast(t('giftFirst')); return; }
-      recordGiftOut(selected, { username: giftName });
-      showToast(`${selected.coins.toLocaleString()} ${t('coinsWord')} ${t('gifted')} @${giftName}`);
+      recordGiftOut(pack, { username: giftName });
+      showToast(`${pack.coins.toLocaleString()} ${t('coinsWord')} ${t('gifted')} @${giftName}`);
       return;
     }
-    recordPurchase(selected);
-    showToast(`${selected.coins.toLocaleString()} ${t('coinsWord')} ${t('coinsAdded')}`);
+    recordPurchase(pack);
+    showToast(`${pack.coins.toLocaleString()} ${t('coinsWord')} ${t('coinsAdded')}`);
   };
 
   return (
     <ScrollView
       style={styles.wrap}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(172, insets.bottom + 152) }]}
     >
       <AppHeader navigation={navigation} />
 
@@ -85,17 +87,10 @@ export default function PremiumScreen({ navigation }) {
 
       <View style={styles.grid}>
         {COIN_PACKS.map((p) => (
-          <CoinPackCard key={p.coins} pack={p} selected={selected?.coins === p.coins} onSelect={() => setSelected(p)} />
+          <CoinPackCard key={p.coins} pack={p} onBuy={() => buyPack(p)} />
         ))}
       </View>
 
-      <TouchableOpacity activeOpacity={0.85} onPress={buyNow} style={styles.cta}>
-        <Text style={styles.ctaText}>
-          {giftOn && giftKnown
-            ? `${t('buy')} ${selected.coins.toLocaleString()} ${t('coinsWord')} · $${selected.price.toFixed(2)}`
-            : `${t('buy')} ${selected.coins.toLocaleString()} ${t('coinsWord')} · $${selected.price.toFixed(2)}`}
-        </Text>
-      </TouchableOpacity>
       <Text style={styles.payNote}>{t('payNote')}</Text>
 
       <GlassCard style={{ marginTop: 16 }}>
@@ -114,7 +109,7 @@ export default function PremiumScreen({ navigation }) {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
+  content: { padding: 18, paddingBottom: 172 },
   hero: { alignItems: 'center', marginTop: 22, marginBottom: 4 },
   heroTitle: { color: theme.text, fontSize: 23, fontWeight: '700', marginTop: 10 },
   heroSub: { color: theme.textMuted, fontSize: 13, fontWeight: '500', marginTop: 4 },

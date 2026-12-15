@@ -4,23 +4,18 @@ import { useApp } from '../context/AppContext';
 import { Coin } from './Icon';
 import { formatPrice } from '../data/coinPacks';
 
-// Selected-pack card (Premium CTA pattern): tap selects, the gold CTA
-// at the bottom buys. No per-card Buy button — the demo's pattern.
-export function CoinPackCard({ pack, selected, onSelect }) {
-  const { theme, settings } = useApp();
+// Per-pack Buy card (demo pattern, build #11): every pack has its own
+// Buy button — tap buys immediately, no selected-pack state, no
+// bottom CTA. "G <coins> $price · Google Play" + Buy.
+export function CoinPackCard({ pack, onBuy }) {
+  const { t, theme, settings } = useApp();
   const tagBg = pack.tag === 'BEST VALUE' ? '#57C98A' : '#9DBF9C';
   const tagColor = pack.tag === 'BEST VALUE' ? '#06281A' : '#2F4F38';
   return (
-    <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={onSelect}
+    <View
       style={[
         styles.card,
-        {
-          backgroundColor: selected ? theme.pillActive : theme.glass,
-          borderColor: selected ? theme.gold : theme.rim,
-          borderWidth: selected ? 2 : 1,
-        },
+        { backgroundColor: theme.glass, borderColor: theme.rim },
       ]}
     >
       {pack.tag ? (
@@ -33,7 +28,10 @@ export function CoinPackCard({ pack, selected, onSelect }) {
         <Text style={[styles.coins, { color: theme.text }]}>{pack.coins} Coins</Text>
       </View>
       <Text style={[styles.price, { color: theme.textMuted }]}>{formatPrice(pack.price)} · Google Play</Text>
-    </TouchableOpacity>
+      <TouchableOpacity activeOpacity={0.85} onPress={onBuy} style={styles.buyBtn}>
+        <Text style={styles.buyText}>{t('buy')}</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -63,4 +61,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
   coins: { fontSize: 16, fontWeight: '800' },
   price: { fontSize: 13, marginTop: 6 },
+  buyBtn: {
+    backgroundColor: '#C4DCBF',
+    borderRadius: 999,
+    height: 41,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 11,
+  },
+  buyText: { color: '#2F4F38', fontWeight: '700', fontSize: 13.5 },
 });

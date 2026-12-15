@@ -14,8 +14,8 @@ export default function WalletScreen({ navigation }) {
   const purchases = (user?.transactions || []).filter((x) => x.kind === 'purchase');
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}>
-      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Home')}>
+    <ScrollView style={styles.wrap} contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(172, insets.bottom + 152) }]}>
+      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Main', { screen: 'Home' })}>
         <Text style={styles.back}>‹ {t('commonBack')}</Text>
       </TouchableOpacity>
       <Text style={styles.title}>{t('wallet')}</Text>
@@ -25,7 +25,7 @@ export default function WalletScreen({ navigation }) {
         <Text style={styles.balance}>{user?.coins ?? 250}</Text>
         <Text style={styles.balanceSub}>{t('walletBalance')} · 1 Coin = $0.01</Text>
         {/* Demo: the Buy Coins CTA is gold, not deep green. */}
-        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Premium')} style={styles.goldCta}>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Main', { screen: 'Premium' })} style={styles.goldCta}>
           <Text style={styles.goldCtaText}>{t('buyCoins')}</Text>
         </TouchableOpacity>
         <GlassButton title={t('coinHistory')} onPress={() => navigation.navigate('CoinHistory')} style={{ marginTop: 10, alignSelf: 'stretch' }} />
@@ -57,7 +57,7 @@ export default function WalletScreen({ navigation }) {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
+  content: { padding: 18, paddingBottom: 172 },
   back: { color: theme.pale, fontSize: 16, fontWeight: '700' },
   title: { color: theme.text, fontSize: 26, fontWeight: '900', marginTop: 10 },
   hero: { alignItems: 'center', marginTop: 16 },

@@ -9,7 +9,7 @@ import {
   sendPasswordResetEmail,
   confirmPasswordReset,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { auth, db, FIREBASE_CONFIGURED } from '../firebase/config';
 import { checkUsernameAvailable } from '../data/users';
 import { translate } from '../utils/strings';
@@ -33,7 +33,7 @@ const DEFAULT_SETTINGS = {
   wifiOnly: true,
   language: 'English',
   twoFactor: false,
-  appTheme: 'dark', // 'dark' | 'light'
+  appTheme: 'green', // 'green' | 'white' | 'dark'
   coinStyle: 'sage', // 'sage' | 'pearl' | 'gold'
   readerSizeIdx: 1, // index into READER_SIZES [15, 16.5, 18, 19.5]
 };
@@ -108,7 +108,7 @@ export function AppProvider({ children }) {
   const toastTimer = useRef(null);
 
   const t = (key) => translate(settings.language, key);
-  const theme = THEMES[settings.appTheme] || THEMES.dark;
+  const theme = THEMES[settings.appTheme] || THEMES.green;
 
   // ---- toast (single dark-glass pill, auto-dismiss 2.6s) --------------
   const showToast = (msg) => {
@@ -150,6 +150,64 @@ export function AppProvider({ children }) {
     }
     const map = await loadUsernameMap();
     return map[u] || null;
+  };
+
+  // Mask an email the way the demo does: first letter + dots + domain.
+  // The full address is never shown on the reset screens.
+  const maskEmail = (email) => {
+    const parts = String(email || '').split('@');
+    return `${(parts[0] || '').charAt(0)}•••••@${parts[1] || ''}`;
+  };
+
+  // Profiles saved on this device (per-uid), for display-name lookups.
+  const loadSavedProfiles = async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const pairs = await AsyncStorage.multiGet(keys.filter((k) => k.startsWith('golpoverse-profile-')));
+      const out = [];
+      for (const [, raw] of pairs) {
+        try { const pr = JSON.parse(raw || '{}'); if (pr && pr.username) out.push(pr); } catch (e) {}
+      }
+      return out;
+    } catch (e) { return []; }
+  };
+
+  // Find a saved profile whose DISPLAY name matches (case-insensitive).
+  // Used for the login hint: typing "Sayed" is the display name of
+  // @sayedr, not a username. Only profiles saved on this device count —
+  // demo/sample names are never hinted; they are not real accounts.
+  const findByDisplayName = async (text) => {
+    const needle = String(text || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!needle) return null;
+    const profiles = await loadSavedProfiles();
+    for (const pr of profiles) {
+      if (String(pr.name || '').trim().toLowerCase() === needle) {
+        return { username: String(pr.username).toLowerCase(), name: pr.name, email: pr.email || '' };
+      }
+    }
+    return null;
+  };
+
+  // Resolve a forgot-password identifier (username or email) to the
+  // account email. Returns { ok, email, username, name } — name only
+  // when a profile is saved on this device. A username that does not
+  // resolve is an error: never pretend an email was sent.
+  const resolveResetAccount = async (identifier) => {
+    const id = String(identifier || '').trim();
+    if (!id) return { ok: false, message: t('enterId') };
+    if (id.includes('@')) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)) return { ok: false, message: t('emailInvalid') };
+      return { ok: true, email: id, username: '', name: '' };
+    }
+    const uname = id.replace(/^@/, '').toLowerCase();
+    const email = await resolveEmailForUsername(uname);
+    if (!email) return { ok: false, message: t('noAccountUser') };
+    let name = '';
+    const profiles = await loadSavedProfiles();
+    for (const pr of profiles) {
+      if (String(pr.email || '').toLowerCase() === email.toLowerCase()) { name = pr.name || ''; break; }
+    }
+    return { ok: true, email, username: uname, name };
   };
 
   // Remote availability check (Firestore usernames registry). Returns
@@ -194,13 +252,20 @@ export function AppProvider({ children }) {
           // Build #10: the exact demo has no working 2FA toggle, so a stale
           // twoFactor flag saved by build #9 must not gate login with no
           // way to turn it off. Force it off on load.
-          if (s.settings) setSettings({ ...DEFAULT_SETTINGS, ...s.settings, twoFactor: false });
+          if (s.settings) {
+            const migrated = { ...DEFAULT_SETTINGS, ...s.settings, twoFactor: false };
+            // Build #11: old saved themes migrate — 'light' -> 'white',
+            // 'dark' (night green) -> 'green'; the new 'dark' is fully dark.
+            if (migrated.appTheme === 'light') migrated.appTheme = 'white';
+            else if (migrated.appTheme === 'dark') migrated.appTheme = 'green';
+            setSettings(migrated);
+          }
           if (s.unlocks) setUnlocks(s.unlocks);
           if (s.library) setLibrary(s.library);
           if (typeof s.chaptersRead === 'number') setChaptersRead(s.chaptersRead);
           if (Array.isArray(s.readChapters)) setReadChapters(s.readChapters);
           if (s.readerMode) setReaderMode(s.readerMode);
-          else if (s.settings && s.settings.appTheme === 'light') setReaderMode('light');
+          else if (s.settings && (s.settings.appTheme === 'white' || s.settings.appTheme === 'light')) setReaderMode('light');
           // When Firebase is configured the session comes from
           // onAuthStateChanged — never restore the old local demo user,
           // so testers start logged out and create real accounts.
@@ -240,10 +305,11 @@ export function AppProvider({ children }) {
   // Theme and reader mode are stored independently (video bug t): a
   // theme switch must NOT force the reader mode.
   const setAppTheme = (name) => {
-    const next = name === 'light' ? 'light' : 'dark';
+    const next = name === 'white' || name === 'green' || name === 'dark' ? name : 'green';
     setSettings((s) => ({ ...s, appTheme: next }));
   };
-  const toggleTheme = () => setAppTheme(settings.appTheme === 'dark' ? 'light' : 'dark');
+  // Header quick-switch cycles White -> Green -> Dark -> White (demo).
+  const toggleTheme = () => setAppTheme(settings.appTheme === 'white' ? 'green' : settings.appTheme === 'green' ? 'dark' : 'white');
   const setCoinStyle = (style) => setSettings((s) => ({ ...s, coinStyle: style }));
   const setReaderSizeIdx = (idx) => {
     const n = Math.max(0, Math.min(3, Number(idx) || 0));
@@ -260,7 +326,13 @@ export function AppProvider({ children }) {
         let email = id;
         if (!id.includes('@')) {
           email = await resolveEmailForUsername(id);
-          if (!email) return { ok: false, message: 'No account with this username — log in with your email.' };
+          if (!email) {
+            // Maybe they typed their display name ("Sayed") instead of
+            // their username (@sayedr) — hint, do not proceed.
+            const found = await findByDisplayName(id);
+            if (found) return { ok: false, displayHint: found.username };
+            return { ok: false, message: t('loginNoAccount') };
+          }
         }
         const cred = await signInWithEmailAndPassword(auth, email, password);
         if (settings.twoFactor) {
@@ -375,6 +447,7 @@ export function AppProvider({ children }) {
         await sendPasswordResetEmail(auth, mail);
         return { ok: true };
       } catch (e) {
+        if (e && e.code === 'auth/user-not-found') return { ok: false, message: t('noAccountEmail') };
         return { ok: false, message: firebaseErrorMessage(e) };
       }
     }
@@ -400,6 +473,9 @@ export function AppProvider({ children }) {
   // ---- profile -------------------------------------------------------
   const updateProfile = async (patch) => {
     if (!user) return;
+    const oldUsername = String(user.username || '').toLowerCase();
+    const newUsername = patch.username !== undefined ? String(patch.username).trim().toLowerCase() : oldUsername;
+    const usernameChanged = !!newUsername && newUsername !== oldUsername;
     const next = withProfileDefaults({
       ...user,
       name: patch.name ?? user.name,
@@ -415,6 +491,20 @@ export function AppProvider({ children }) {
     });
     setUser(next);
     if (next.uid) await saveProfile(next.uid, next);
+    if (usernameChanged && user.email) {
+      // Keep username login working after a rename (e.g. sayedr ->
+      // sayed): move the on-device username->email map entry and the
+      // Firestore registry entry (best-effort, like signup) to the
+      // new username, so logging in with it works afterwards.
+      const map = await loadUsernameMap();
+      delete map[oldUsername];
+      map[newUsername] = user.email;
+      await saveUsernameMap(map);
+      if (db) {
+        try { await setDoc(doc(db, 'usernames', newUsername), { email: user.email, uid: next.uid || user.uid }); } catch (e) {}
+        try { await deleteDoc(doc(db, 'usernames', oldUsername)); } catch (e) {}
+      }
+    }
     if (auth?.currentUser && patch.name && patch.name !== user.name) {
       try { await updateFirebaseProfile(auth.currentUser, { displayName: patch.name }); } catch (e) {}
     }
@@ -522,6 +612,7 @@ export function AppProvider({ children }) {
         toast, showToast, drawerOpen, openDrawer, closeDrawer,
         pendingResetCode, setPendingResetCode,
         sendPasswordReset, confirmNewPassword, signInAfterReset, checkUsernameRemote,
+        resolveResetAccount, maskEmail,
         login, verify2FA, signUp, logout, updateProfile,
         setCover, setAboutPublic, addSocialLink, removeSocialLink,
         addCoins, spendCoins, unlockWithCoins, buyForever, addToLibrary,

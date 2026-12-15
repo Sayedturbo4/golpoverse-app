@@ -111,7 +111,7 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.statNum}>{user?.coins ?? 250}</Text>
           <Text style={styles.statLabel}>Coins</Text>
         </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => navigation.navigate('Library')}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.stat} onPress={() => navigation.navigate('Main', { screen: 'Library' })}>
           <Text style={styles.statNum}>{unlockedCount}</Text>
           <Text style={styles.statLabel}>Unlocked</Text>
         </TouchableOpacity>
@@ -123,7 +123,7 @@ export default function ProfileScreen({ navigation }) {
 
       {/* Menu rows */}
       <GlassCard style={{ marginTop: 14 }}>
-        <TouchableOpacity activeOpacity={0.85} style={styles.row} onPress={() => navigation.navigate('Library')}>
+        <TouchableOpacity activeOpacity={0.85} style={styles.row} onPress={() => navigation.navigate('Main', { screen: 'Library' })}>
           <View style={styles.rowIcon}><BookIcon size={19} color={theme.text} /></View>
           <Text style={styles.rowLabel}>{t('myLibrary')}</Text>
           <Text style={styles.rowRight}>{t('myLibrarySub')}</Text>

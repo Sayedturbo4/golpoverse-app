@@ -44,7 +44,7 @@ export default function LibraryScreen({ navigation }) {
   return (
     <ScrollView
       style={styles.wrap}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(172, insets.bottom + 152) }]}
     >
       <AppHeader navigation={navigation} />
       <View style={[styles.sechead, { marginTop: 20 }]}>
@@ -104,7 +104,7 @@ export default function LibraryScreen({ navigation }) {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
+  content: { padding: 18, paddingBottom: 172 },
   sechead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 },
   title: { fontSize: 22, fontWeight: '700', color: theme.text },
   count: { fontSize: 13, color: theme.textMuted, fontWeight: '600' },

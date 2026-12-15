@@ -33,7 +33,7 @@ export default function StoryDetailScreen({ route, navigation }) {
     }
     if ((user?.coins ?? 0) < story.c) {
       showToast(t('notEnough'));
-      navigation.navigate('Premium');
+      navigation.navigate('Main', { screen: 'Premium' });
       return;
     }
     unlockWithCoins(story);
@@ -44,12 +44,12 @@ export default function StoryDetailScreen({ route, navigation }) {
   return (
     <ScrollView
       style={styles.wrap}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(172, insets.bottom + 152) }]}
     >
       <View style={styles.backRow}>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => navigation.navigate('Home')}
+          onPress={() => navigation.navigate('Main', { screen: 'Home' })}
           style={[styles.backBtn, { backgroundColor: theme.glass, borderColor: theme.rim }]}
         >
           <Text style={[styles.backArrow, { color: theme.text }]}>‹</Text>
@@ -106,7 +106,7 @@ export default function StoryDetailScreen({ route, navigation }) {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
+  content: { padding: 18, paddingBottom: 172 },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
   backBtn: {
     width: 41,

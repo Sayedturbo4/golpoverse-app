@@ -24,6 +24,7 @@ export default function AuthScreen() {
     login, signUp, verify2FA, pending2FA, t, theme,
     sendPasswordReset, confirmNewPassword, signInAfterReset,
     pendingResetCode, checkUsernameRemote, showToast,
+    resolveResetAccount, maskEmail,
   } = useApp();
   const insets = useSafeAreaInsets();
   const styles = makeStyles(theme);
@@ -43,8 +44,14 @@ export default function AuthScreen() {
   const [remoteState, setRemoteState] = useState(null); // 'checking' | 'taken' | 'available' | 'unknown'
   const remoteTimer = useRef(null);
 
-  // Forgot password: step-1 email, step-2 inbox, step-3 new password.
+  // Forgot password: step-1 identifier (username or email), step-2
+  // inbox, step-3 new password. resetEmail is the RESOLVED account
+  // email (used to sign in after step 3); resetUser is the found
+  // account shown on step 2.
   const [resetEmail, setResetEmail] = useState('');
+  const [resetInput, setResetInput] = useState('');
+  const [resetUser, setResetUser] = useState(null);
+  const [loginHint, setLoginHint] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
 
@@ -100,7 +107,15 @@ export default function AuthScreen() {
       const first = String(r.name || 'Sayed').split(' ')[0];
       showToast(t('welcomeBack').replace('Sayed', first));
     } else if (r && !r.ok && !r.needs2FA) {
-      setError(r.message || 'Something went wrong — try again.');
+      if (r.displayHint) {
+        // Typed a display name ("Sayed") instead of the username
+        // (@sayedr) — show the hint, do not proceed.
+        setLoginHint(t('displayHint').replace('{user}', r.displayHint));
+        setError('');
+      } else {
+        setError(r.message || 'Something went wrong — try again.');
+        setLoginHint('');
+      }
     }
   };
 
@@ -124,13 +139,19 @@ export default function AuthScreen() {
   };
 
   const doSendReset = async () => {
-    const mail = resetEmail.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { setError(t('emailInvalid')); return; }
+    const v = resetInput.trim();
+    if (!v) { setError(t('enterId')); return; }
     setError('');
     setBusy(true);
-    const r = await sendPasswordReset(mail);
+    // Resolve the username (or email) to the account email first —
+    // an unknown username is an error, never a pretend-sent email.
+    const resolved = await resolveResetAccount(v);
+    if (!resolved.ok) { setBusy(false); setError(resolved.message || 'Something went wrong — try again.'); return; }
+    const r = await sendPasswordReset(resolved.email);
     setBusy(false);
     if (r.ok) {
+      setResetEmail(resolved.email);
+      setResetUser({ username: resolved.username || '', name: resolved.name || '' });
       showToast(t('resetSent'));
       setMode('forgot2');
     } else {
@@ -224,15 +245,15 @@ export default function AuthScreen() {
           <Text style={styles.centerH}>{t('resetTitle')}</Text>
           <Text style={styles.centerSub}>{t('resetSub')}</Text>
           <View style={styles.field}>
-            <Text style={styles.label}>{t('email')}</Text>
+            <Text style={styles.label}>{t('userOrEmail')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="you@email.com"
+              placeholder={t('forgotPh')}
               placeholderTextColor={theme.textMuted}
-              value={resetEmail}
-              onChangeText={setResetEmail}
+              value={resetInput}
+              onChangeText={setResetInput}
               autoCapitalize="none"
-              keyboardType="email-address"
+              autoCorrect={false}
             />
           </View>
           <PrimaryButton title={busy ? t('authWait') : t('sendReset')} onPress={doSendReset} style={{ marginTop: 16 }} />
@@ -246,9 +267,14 @@ export default function AuthScreen() {
           {steps(2)}
           <View style={styles.bigIcon}><CheckIcon size={36} color="#7FE0AB" /></View>
           <Text style={styles.centerH}>{t('checkInbox')}</Text>
+          {resetUser && resetUser.username ? (
+            <Text style={styles.foundLine}>
+              {resetUser.name ? `${resetUser.name} (@${resetUser.username})` : `@${resetUser.username}`}
+            </Text>
+          ) : null}
           <Text style={styles.centerSub}>
             {t('checkInboxSub').split('{email}')[0]}
-            <Text style={styles.emailBold}>{resetEmail}</Text>
+            <Text style={styles.emailBold}>{maskEmail(resetEmail)}</Text>
             {t('checkInboxSub').split('{email}')[1]}
           </Text>
           <PrimaryButton title={t('openedLink')} onPress={doOpenedLink} style={{ marginTop: 16 }} />
@@ -352,14 +378,15 @@ export default function AuthScreen() {
                 placeholder="sayedhasan"
                 placeholderTextColor={theme.textMuted}
                 value={identifier}
-                onChangeText={setIdentifier}
+                onChangeText={(v) => { setIdentifier(v); setLoginHint(''); }}
                 autoCapitalize="none"
               />
+              {loginHint ? <Text style={[styles.check, { color: theme.danger }]}>{loginHint}</Text> : null}
             </View>
             {passField(t('passLabel'), password, setPassword, showPass, setShowPass)}
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => { setResetEmail(identifier.includes('@') ? identifier : ''); setError(''); setMode('forgot1'); }}
+              onPress={() => { setResetInput(identifier); setResetUser(null); setError(''); setMode('forgot1'); }}
               style={styles.forgotBtn}
             >
               <Text style={styles.forgotText}>{t('forgot')}</Text>
@@ -443,4 +470,5 @@ const makeStyles = (theme) => StyleSheet.create({
   centerH: { textAlign: 'center', fontSize: 21, fontWeight: '700', color: theme.text },
   centerSub: { textAlign: 'center', color: theme.textMuted, fontSize: 13.5, fontWeight: '500', lineHeight: 22, marginTop: 8, marginHorizontal: 6, marginBottom: 22 },
   emailBold: { color: theme.text, fontWeight: '700' },
+  foundLine: { textAlign: 'center', color: theme.text, fontWeight: '700', fontSize: 14.5, marginTop: 10 },
 });

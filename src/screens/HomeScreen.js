@@ -77,12 +77,12 @@ export default function HomeScreen({ navigation }) {
   }, [query, mood, newThisMonth, t]);
 
   const continueStory = STORIES[0];
-  const isLight = settings.appTheme === 'light';
+  const isWhite = settings.appTheme === 'white';
 
   return (
     <ScrollView
       style={styles.wrap}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(120, insets.bottom + 100) }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(172, insets.bottom + 152) }]}
     >
       <AppHeader navigation={navigation} />
 
@@ -163,7 +163,7 @@ export default function HomeScreen({ navigation }) {
             key={m}
             activeOpacity={0.85}
             onPress={() => { setMood(m); setQuery(''); }}
-            style={[styles.chip, mood === m && !query && (isLight ? styles.chipActiveLight : styles.chipActive)]}
+            style={[styles.chip, mood === m && !query && (isWhite ? styles.chipActiveLight : styles.chipActive)]}
           >
             <Text style={[styles.chipText, mood === m && !query && styles.chipTextActive]}>{t('g_' + m)}</Text>
           </TouchableOpacity>
@@ -173,7 +173,7 @@ export default function HomeScreen({ navigation }) {
       {/* Trending this week — top 5 by rating, outlined gold numerals */}
       <View style={styles.sechead}>
         <Text style={styles.secTitle}>{t('trending')}</Text>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Library')}>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Main', { screen: 'Library' })}>
           <Text style={styles.seeAll}>{t('seeAll')}</Text>
         </TouchableOpacity>
       </View>
@@ -197,7 +197,7 @@ export default function HomeScreen({ navigation }) {
       {/* New this month — first 6 (or the search / mood result) */}
       <View style={styles.sechead}>
         <Text style={styles.secTitle}>{t('newMonth')}</Text>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Library')}>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('Main', { screen: 'Library' })}>
           <Text style={styles.seeAll}>{t('seeAll')}</Text>
         </TouchableOpacity>
       </View>
@@ -221,7 +221,7 @@ export default function HomeScreen({ navigation }) {
 
 const makeStyles = (theme) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: 18, paddingBottom: 120 },
+  content: { padding: 18, paddingBottom: 172 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

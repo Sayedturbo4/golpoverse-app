@@ -31,9 +31,13 @@ export const COLORS = {
   toastBorder: 'rgba(159,227,187,0.3)',
 };
 
+// Build #11: three themes — White (old Light), Green (old Dark, the
+// night scene) and Dark (fully dark, near-black, opposite of White —
+// exact colours from the fixed UI demo). Reader page modes stay
+// independent (READER_THEMES below).
 export const THEMES = {
-  dark: { ...COLORS },
-  light: {
+  green: { ...COLORS },
+  white: {
     bg: '#F6F8F1',
     bgDeep: '#E7EFE3',
     green: '#375534',
@@ -54,6 +58,28 @@ export const THEMES = {
     tabBar: 'rgba(248,250,244,0.97)',
     toastBg: 'rgba(54,72,60,0.94)',
     toastBorder: 'rgba(160,195,160,0.4)',
+  },
+  dark: {
+    bg: '#17181A',
+    bgDeep: '#0E0E10',
+    green: '#375534',
+    sage: '#6B9071',
+    pale: '#A1A1AA',
+    cream: '#E3EED4',
+    text: '#F4F4F5',
+    textMuted: '#A1A1AA',
+    gold: '#E8C476',
+    glass: 'rgba(255,255,255,0.06)',
+    glassStrong: 'rgba(255,255,255,0.09)',
+    rim: 'rgba(255,255,255,0.12)',
+    pillActive: 'rgba(255,255,255,0.13)',
+    pillBorder: 'rgba(255,255,255,0.2)',
+    danger: '#F2A0A0',
+    success: '#7FE0AB',
+    card: 'rgba(255,255,255,0.055)',
+    tabBar: 'rgba(26,26,29,0.97)',
+    toastBg: 'rgba(38,38,42,0.96)',
+    toastBorder: 'rgba(255,255,255,0.16)',
   },
 };
 

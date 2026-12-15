@@ -267,6 +267,16 @@ export function MoonIcon({ size = 23, color = '#FFFFFF', style }) {
   );
 }
 
+// Demo leaf icon (Green theme mark).
+export function LeafIcon({ size = 23, color = '#FFFFFF', style }) {
+  return (
+    <S size={size} color={color} style={style}>
+      <Path d="M5.5 18.5C5.5 10 11 4.5 19.5 4.5c0 8.5-5.5 14-14 14z" />
+      <Path d="M5.5 18.5C8 13 12 9 16.5 7" />
+    </S>
+  );
+}
+
 export function HistoryIcon({ size = 23, color = '#FFFFFF', style }) {
   return (
     <S size={size} color={color} style={style}>

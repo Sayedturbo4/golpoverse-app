@@ -14,7 +14,7 @@ export const DEMO_USERS = [
 // Usernames already taken in the demo (demo rule, matches the fixed UI
 // demo's signup + edit-profile checks).
 export const TAKEN_USERNAMES = [
-  'sayed', 'golpo', 'admin', 'sayedhasan', 'golpo.reader', 'rahat',
+  'golpo', 'admin', 'sayedhasan', 'golpo.reader', 'rahat',
 ];
 
 export function normalizeGiftQuery(query) {

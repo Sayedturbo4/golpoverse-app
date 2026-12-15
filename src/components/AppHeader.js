@@ -4,13 +4,14 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { useApp } from '../context/AppContext';
-import { MenuIcon, SunIcon, MoonIcon, Coin } from './Icon';
+import { MenuIcon, SunIcon, MoonIcon, LeafIcon, Coin } from './Icon';
 
 const PEEKABOO = require('../../assets/golpoverse-option-2-peekaboo-2-app-icon-512.png');
 
 export default function AppHeader({ navigation }) {
   const { user, t, theme, settings, openDrawer, toggleTheme } = useApp();
-  const isDark = settings.appTheme !== 'light';
+  // Header quick-switch icon follows the demo: sun = White,
+  // leaf = Green (night green), moon = fully Dark.
   return (
     <View style={[styles.row, { paddingTop: 20 }]}>
       <TouchableOpacity
@@ -27,7 +28,7 @@ export default function AppHeader({ navigation }) {
       <View style={{ flex: 1 }} />
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={() => navigation.navigate('Premium')}
+        onPress={() => navigation.navigate('Main', { screen: 'Premium' })}
         style={[styles.coinPill, { backgroundColor: theme.glass, borderColor: theme.rim }]}
         accessibilityLabel={t('buyCoins')}
       >
@@ -44,7 +45,11 @@ export default function AppHeader({ navigation }) {
         style={[styles.circle, { backgroundColor: theme.glass, borderColor: theme.rim }]}
         accessibilityLabel={t('theme')}
       >
-        {isDark ? <SunIcon size={17} color="#E8C476" /> : <MoonIcon size={17} color="#7D8F6A" />}
+        {settings.appTheme === 'white'
+          ? <SunIcon size={17} color="#7D8F6A" />
+          : settings.appTheme === 'green'
+            ? <LeafIcon size={17} color="#E8C476" />
+            : <MoonIcon size={17} color="#E8C476" />}
       </TouchableOpacity>
       <TouchableOpacity
         activeOpacity={0.85}
